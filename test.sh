@@ -15,6 +15,11 @@ if ./build/slop --check-schedule /dev/null 2>/dev/null; then
   echo "Non-file schedule accepted" >&2
   exit 1
 fi
+if ./build/slop --raw 320 180 24 1 7 12 --schedule show.example.json > /dev/null 2>&1 ||
+   ./build/slop --driven --driven --raw 320 180 24 0 7 now < /dev/null > /dev/null 2>&1; then
+  echo "Misplaced schedule or duplicate director option accepted" >&2
+  exit 1
+fi
 # Replay a shelf impact that splits a book into its covers and loose pages.
 export PIXEL_SEED=17543
 ./build/slop --library --raw 320 180 24 2 33.25 12 > "$tmp/fall.bgra"

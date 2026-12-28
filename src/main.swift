@@ -1738,7 +1738,7 @@ func clockValue(_ arg: String) -> Double? {
     return parseClock(arg).map(Double.init)
 }
 
-var options = Array(CommandLine.arguments.dropFirst())
+let options = Array(CommandLine.arguments.dropFirst())
 if options.first == "--check-schedule" {
     guard options.count == 2 else { usage(2) }
     do {
@@ -1747,17 +1747,25 @@ if options.first == "--check-schedule" {
         exit(0)
     } catch { fputs("Invalid schedule (\(error))\n", stderr); exit(2) }
 }
+// Split once so option parsing cannot consume export arguments.
+var flags = Array(options.prefix { $0 != "--frame" && $0 != "--raw" })
+let output = options.dropFirst(flags.count)
+let driven: Bool
+if let i = flags.firstIndex(of: "--driven") {
+    guard output.first == "--raw" else { usage(2) }
+    flags.remove(at: i)
+    driven = true
+} else { driven = false }
+
 let schedule: ScheduleFile?
-if let i = options.firstIndex(of: "--schedule") {
-    guard i+1 < options.count, !options[i+1].hasPrefix("--") else { usage(2) }
-    schedule = ScheduleFile(path: options[i+1])
-    options.removeSubrange(i...i+1)
+if let i = flags.firstIndex(of: "--schedule") {
+    guard i+1 < flags.count, !flags[i+1].hasPrefix("--") else { usage(2) }
+    schedule = ScheduleFile(path: flags[i+1])
+    flags.removeSubrange(i...i+1)
 } else { schedule = nil }
 
-let flags = options.prefix { $0 != "--frame" && $0 != "--raw" }
-    .filter { $0 != "--driven" || !options.contains("--raw") }
 let scene: RenderMode
-switch Array(flags) {
+switch flags {
 case ["--worlds"]: scene = .worlds
 case ["--library"]: scene = .library
 case ["--library-cover"]: scene = .cover
@@ -1766,8 +1774,8 @@ case _ where flags.allSatisfy({ ["--classic", "--fireside", "--fireside-portrait
 default: usage(2)
 }
 
-if let i = options.firstIndex(of: "--frame") {
-    let a = Array(options.dropFirst(i+1))
+if output.first == "--frame" {
+    let a = Array(output.dropFirst())
     guard a.count == 4, let t = Double(a[1]), t.isFinite, (0...2_000_000).contains(t),
           let clock = clockValue(a[2]) else { usage(2) }
     let size = a[3].split(separator: "x", omittingEmptySubsequences: false).compactMap { Int($0) }
@@ -1782,8 +1790,8 @@ if let i = options.firstIndex(of: "--frame") {
 }
 
 // BGRA output is just the renderer's color buffer. No screen capture or audio.
-if let n = options.firstIndex(of: "--raw") {
-    let args = Array(options.dropFirst(n + 1))
+if output.first == "--raw" {
+    let args = Array(output.dropFirst())
     guard args.count == 6, let w = Int(args[0]), let h = Int(args[1]), let rate = Int(args[2]),
           let count = Int(args[3]), let offset = Double(args[4]), offset.isFinite,
           (64...4096).contains(w), (64...4096).contains(h), (1...120).contains(rate),
@@ -1795,7 +1803,7 @@ if let n = options.firstIndex(of: "--raw") {
     let fixed = clockValue(args[5])
     // Private pipe protocol used by director.py. The director owns the
     // timeline, so a replacement process can join halfway through a walk.
-    let driven = options.contains("--driven")
+    let paced = count == 0 && !driven
     if driven && (count != 0 || fixed != nil) { usage(2) }
     // A new process has no previous plan to fall back to. Reject it if
     // the file is mid-edit so it cannot replace a working scheduled show.
@@ -1818,11 +1826,11 @@ if let n = options.firstIndex(of: "--raw") {
             requestedClock = localTime(Date(timeIntervalSince1970: epoch))
         }
         autoreleasepool {
-            if count == 0 && !driven {
+            if paced {
                 let delay = start + Double(frame) / Double(rate) - CACurrentMediaTime()
                 if delay > 0 { Thread.sleep(forTimeInterval: delay) }
             }
-            let t = offset + (count == 0 && !driven ? CACurrentMediaTime() - start : Double(frame) / Double(rate))
+            let t = offset + (paced ? CACurrentMediaTime() - start : Double(frame) / Double(rate))
             let clock = requestedClock ?? fixed.map { $0 + (schedule == nil ? 0 : t-offset) } ?? localTime()
             let texture = gpu.show(forest, t, w, h, clock: clock)
             let command = gpu.queue.makeCommandBuffer()!, copy = command.makeBlitCommandEncoder()!
