@@ -224,12 +224,15 @@ def broadcast(args, commands, initial):
             if candidate:
                 replacement = candidate.take(index, wall)
                 matches = matches + 1 if replacement is not None else 0
-                if frame is None or candidate.failed:
+                # Reject a warmup that starves a working renderer. If the
+                # old worker has exited, a verified build is the way back.
+                if candidate.failed or (frame is None and not active.failed):
                     candidate.stop()
                     candidate = None
                     log("Rejected replacement, retaining current build")
                 elif matches >= args.fps and (at is None or wall >= at):
-                    backup, active, candidate = active, candidate, None
+                    backup = None if active.failed else active
+                    active, candidate = candidate, None
                     hot_until = index + 5 * args.fps
                     frame = replacement
                     log(f"Switched at frame {index}")

@@ -134,3 +134,33 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "Returned to backup" in messages and "Holding last" not in messages
     assert not (folder / "build/.director/control").exists()
     print(f"{index} consecutive frames including scheduled switch, parked rollback and crash recovery")
+
+    # The sole worker dies mid-frame. Keep its last complete image until
+    # a queued build has produced a full second of correctly numbered frames.
+    build(3)
+    index = 0
+    with (folder / "recovery.log").open("wb") as log:
+        proc = subprocess.Popen([sys.executable, "director.py", "run", "--width", "64",
+                                 "--height", "64", "--fps", str(FPS)], cwd=folder,
+                                stdout=subprocess.PIPE, stderr=log)
+        try:
+            for _ in range(26):
+                read_frame(3)
+            held = struct.pack("<I", 3 << 24 | 25) * PIXELS
+            assert proc.stdout.read(PIXELS * 4) == held
+            index += 1
+            build(2)
+            command("queue")
+            for _ in range(50):
+                frame = proc.stdout.read(PIXELS * 4)
+                if frame != held:
+                    assert frame == struct.pack("<I", 2 << 24 | index) * PIXELS
+                    break
+                index += 1
+            else:
+                raise AssertionError("queued renderer did not recover the failed show")
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+            proc.stdout.close()
+    print("Fresh build restored output after the only renderer died")
