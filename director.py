@@ -230,16 +230,18 @@ def broadcast(args, commands, initial):
                     candidate.stop()
                     candidate = None
                     log("Rejected replacement, retaining current build")
+                # A blocked downstream pipe or system sleep can skip the
+                # entire switch window. Don't fire a stale cue on resume.
+                elif wall >= deadline and (matches < args.fps or wall - deadline > 1 / args.fps + 0.01):
+                    candidate.stop()
+                    candidate = None
+                    log("Missed switch deadline, retaining current build")
                 elif matches >= args.fps and (at is None or wall >= at):
                     backup = None if active.failed else active
                     active, candidate = candidate, None
                     hot_until = index + 5 * args.fps
                     frame = replacement
                     log(f"Switched at frame {index}")
-                elif wall >= deadline:
-                    candidate.stop()
-                    candidate = None
-                    log("Missed switch deadline, retaining current build")
             elif backup and (index < hot_until or frame is None or rolling_back):
                 fallback = backup.take(index, wall)
                 if backup.failed:

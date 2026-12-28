@@ -1822,9 +1822,11 @@ if output.first == "--raw" {
         if driven {
             guard let line = readLine() else { break }
             let request = line.split(separator: " ")
-            // Bound a single seek, not the lifetime of a continuously advancing show.
+            // Joining a show needs the absolute index. Limit path allocation
+            // on untrusted input while allowing a full season before a restart.
+            let maxSeek = frame == 0 ? 90 * 86400 : 2_000_000
             guard request.count == 2, let index = Int(request[0]), index >= frame,
-                  index - frame <= 2_000_000 * rate,
+                  index - frame <= maxSeek * rate,
                   let epoch = Double(request[1]), (0...4_102_444_800).contains(epoch) else { exit(2) }
             // All workers start with the same camera-relative sky and brush grid,
             // even when the first requested frame is halfway through the walk.

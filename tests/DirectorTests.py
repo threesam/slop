@@ -105,6 +105,15 @@ with tempfile.TemporaryDirectory() as tmp:
             for _ in range(8):
                 read_frame(1)
             assert snapshots() == initial, "superseded or canceled build left on disk"
+            # A warmed worker must not switch late after the consumer stalls.
+            missed = (datetime.now() + timedelta(seconds=4)).replace(microsecond=0)
+            command("queue", "--at", missed.strftime("%H:%M:%S"))
+            for _ in range(18):
+                read_frame(1)
+            time.sleep(max(0, missed.timestamp() + 0.5 - time.time()))
+            for _ in range(10):
+                read_frame(1)
+            assert "Missed switch deadline" in (folder / "director.log").read_text()
             at = (datetime.now() + timedelta(seconds=4)).replace(microsecond=0)
             command("queue", "--at", at.strftime("%H:%M:%S"))
             build(4)  # A later build must never change the scheduled snapshot.

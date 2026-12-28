@@ -55,6 +55,7 @@ def driven(indices, start=7, *options):
 before, after = driven([0, 1260]), driven([1260])
 assert sum(abs(a - b) for a, b in zip(before, after)) < SIZE // 1000, "restarting shifted the painted sky"
 driven([0, 11], 1999999, "--library-cover")
+driven([21_000_000], 7, "--library-cover")
 print("Matched frames across a restart and continued past the maximum start position")
 
 
