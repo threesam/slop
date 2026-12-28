@@ -10,6 +10,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 swiftc src/Schedule.swift tests/ScheduleTests.swift -o "$tmp/schedule-tests"
 "$tmp/schedule-tests"
+swiftc src/AscentMotion.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
+"$tmp/ascent-tests"
 ./build/slop --check-schedule show.example.json
 if ./build/slop --check-schedule /dev/null 2>/dev/null; then
   echo "Non-file schedule accepted" >&2
