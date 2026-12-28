@@ -8,6 +8,13 @@ done
 PIXEL_STAIRS_WORLD=galaxy PIXEL_STAIRS_MACHINE=silicon ./build/slop --worlds-selftest
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+swiftc src/Schedule.swift tests/ScheduleTests.swift -o "$tmp/schedule-tests"
+"$tmp/schedule-tests"
+./build/slop --check-schedule show.example.json
+if ./build/slop --check-schedule /dev/null 2>/dev/null; then
+  echo "Non-file schedule accepted" >&2
+  exit 1
+fi
 # Replay a shelf impact that splits a book into its covers and loose pages.
 export PIXEL_SEED=17543
 ./build/slop --library --raw 320 180 24 2 33.25 12 > "$tmp/fall.bgra"
@@ -51,3 +58,4 @@ if ./build/slop --frame "$tmp/bad.png" 2 25 1920x1080 2>/dev/null; then
   exit 1
 fi
 echo "Fireside, frame size and CLI checks passed"
+python3 tests/LiveEdits.py

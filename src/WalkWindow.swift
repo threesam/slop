@@ -91,7 +91,7 @@ final class WalkWindow: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let drawable = picture.nextDrawable() else { gpu.cancelReservation(); return }
         if let previous { now += min(0.1, max(0, link.timestamp - previous)) }
         previous = link.timestamp
-        _ = gpu.render(forest, now, width, height, palette(), christmas: true, painting: paintedLook, presenting: [drawable])
+        _ = gpu.show(forest, now, width, height, presenting: [drawable])
     }
 
     func applicationWillTerminate(_ note: Notification) {

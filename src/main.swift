@@ -59,21 +59,28 @@ fixtureWeather()
 
 // MARK: Light
 
-struct Palette { let skyTop, skyLow, fog, light: RGB; let dapple: Double; let stars: Bool }
+struct Palette {
+    let skyTop, skyLow, fog, light: RGB
+    let dapple: Double
+    let scene: Scene
+    var stars: Bool { scene.sky.x >= 0.5 }
 
-// Switch between four palettes using the local time of day.
-func palette(_ date: Date = Date()) -> Palette {
-    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-    switch Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60 {
-    case 6..<8.5: return Palette(skyTop: RGB(125, 120, 170), skyLow: RGB(235, 185, 150), fog: RGB(180, 158, 140),
-                                 light: RGB(1.0, 0.84, 0.72), dapple: 0.5, stars: false)
-    case 8.5..<16.5: return Palette(skyTop: RGB(105, 155, 210), skyLow: RGB(178, 198, 190), fog: RGB(150, 170, 156),
-                                    light: RGB(1.05, 1.02, 0.95), dapple: 0.7, stars: false)
-    case 16.5..<18: return Palette(skyTop: RGB(95, 80, 140), skyLow: RGB(240, 152, 112), fog: RGB(168, 126, 112),
-                                   light: RGB(1.0, 0.76, 0.6), dapple: 0.5, stars: false)
-    default: return Palette(skyTop: RGB(6, 9, 20), skyLow: RGB(18, 24, 38), fog: RGB(15, 19, 29),
-                            light: RGB(0.2, 0.24, 0.34), dapple: 0.15, stars: true)
+    init(_ scene: Scene) {
+        self.scene = scene
+        let k = scene.sky
+        func blend(_ night: RGB, _ dawn: RGB, _ day: RGB, _ sunset: RGB) -> RGB {
+            night*k.x + dawn*k.y + day*k.z + sunset*k.w
+        }
+        skyTop = blend([6,9,20], [125,120,170], [105,155,210], [95,80,140])
+        skyLow = blend([18,24,38], [235,185,150], [178,198,190], [240,152,112])
+        fog = blend([15,19,29], [180,158,140], [150,170,156], [168,126,112])
+        light = blend([0.2,0.24,0.34], [1,0.84,0.72], [1.05,1.02,0.95], [1,0.76,0.6])
+        dapple = 0.15*k.x + 0.5*(k.y+k.w) + 0.7*k.z
     }
+}
+
+func palette(_ date: Date = Date()) -> Palette {
+    Palette(Scene(sky: Sky.automatic(secondsOfDay(localTime(date)))))
 }
 
 let fir = RGB(30, 66, 44), needle = RGB(34, 62, 40), redBark = RGB(108, 56, 40), bark = RGB(78, 56, 42)
@@ -534,10 +541,9 @@ final class FrameSlot {
 final class Targets {
     let things, near, mask, snowfall: MTLTexture
     // Only the Van Gogh look uses these. Each display size has its own
-    // horizon reference and reuses a single sky across camera movements.
-    var paintedSky: MTLTexture?
+    // horizon reference. Keep only the skies needed for the current blend.
+    var skies = [MTLTexture?](repeating: nil, count: 4)
     var skyAnchor: SIMD2<Float>?
-    var skyLight: SIMD4<Float>?
     private(set) lazy var canvas: MTLTexture = {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: output.width, height: output.height, mipmapped: false)
         d.storageMode = .private
@@ -697,6 +703,16 @@ final class GPU {
     }()
     var snow = BranchSnow()
     var flicker = GarlandFlicker()
+    private var playback = ShowClock()
+
+    func show(_ forest: Forest, _ t: Double, _ w: Int, _ h: Int,
+              clock: Double = localTime(), presenting drawables: [CAMetalDrawable]? = nil) -> MTLTexture {
+        let (scene, effects) = playback.sample(clock: clock, elapsed: t, update: schedule?.snapshot())
+        if effects.contains(.shake) { snow.hit(t) }
+        if effects.contains(.sizzle) { flicker.hit(t) }
+        return render(forest, t, w, h, Palette(scene), christmas: true, painting: paintedLook, presenting: drawables)
+    }
+
     private var testView = GU()
     private var streamPaint: MTLTexture?
     private let brush = BrushForest()
@@ -812,7 +828,7 @@ final class GPU {
         let strength = flurry?.strength ?? 0
         let clouds = forestWeather.clouds + (1 - forestWeather.clouds) * 0.6 * strength
         let clearHaze = m.haze * (1 - 0.45 * smooth(40, 150, ground))
-        let haze = clearHaze + (0.95 - clearHaze) * 0.55 * strength
+        let haze = min(0.98, pal.scene.mist * (clearHaze + (0.95 - clearHaze) * 0.55 * strength))
         func fog(_ z: Double) -> Double { 1 - (1 - haze * (1 - exp(-z / 30))) * exp(-z / 5000) }
         func camera(_ p: V2) -> V2 { let d = p - cam; return V2(simd_dot(d, rgt), simd_dot(d, fwd)) }
 
@@ -1092,8 +1108,10 @@ final class GPU {
         let raining = !christmas && forestWeather.rain > forestWeather.snow
         let precipitation = christmas ? 0.94 : min(1.2, forestWeather.rain * 0.5 + forestWeather.snow * 0.8)
         let un = max(1, Double(w) / 256), baseCount = Int(Double(w * h) / (200 * un * un) * precipitation)
-        let extra = flurry?.extraFlakes(baseCount) ?? 0, drift = (flurry?.drift ?? 0) * un
-        let count = baseCount + Int(ceil(extra))
+        // Leave existing flake trajectories and layer assignments intact.
+        let extra = (flurry?.extraFlakes(baseCount) ?? 0) + Double(baseCount)*max(0, pal.scene.snow-1)
+        let drift = (flurry?.drift ?? 0) * un
+        let count = pal.scene.snow == 0 ? 0 : baseCount + Int(ceil(extra))
         var flakes: [SIMD4<Float>] = []
         flakes.reserveCapacity(count + 8)
         for i in 0..<count {
@@ -1105,7 +1123,7 @@ final class GPU {
             if christmas {
                 let size = Float(un * (0.48 + near * 0.94) * (0.8 + 0.4 * hash(i, 5, 50)))
                 let fade = i < baseCount ? 1.0 : smooth(0, 22, extra - Double(i - baseCount))
-                let alpha = Float((0.34 + near * 0.51) * fade)
+                let alpha = Float((0.34 + near * 0.51) * fade * min(1, pal.scene.snow))
                 let swept = x + drift * near
                 let xf = Float(swept - floor(swept / Double(w)) * Double(w))
                 let yf = Float(y + 2) * (Float(h) + size) / Float(h + 4) - size
@@ -1128,8 +1146,11 @@ final class GPU {
         var u = GU()
         u.cam = SIMD2(Float(cam.x), Float(cam.y)); u.fwd = SIMD2(Float(fwd.x), Float(fwd.y)); u.rgt = SIMD2(Float(rgt.x), Float(rgt.y))
         u.f = Float(f); u.cx = Float(cx); u.yh = Float(yh); u.eyeAlt = Float(eyeAlt)
-        u.haze = Float(min(0.95, haze * 0.7 + clouds * 0.22)); u.t = Float(t); u.yaw = Float(yaw); u.dapple = Float(pal.dapple * (1 - 0.55 * clouds))
+        u.haze = Float(min(0.95, haze * 0.7 + clouds * 0.22 * pal.scene.mist)); u.t = Float(t); u.yaw = Float(yaw); u.dapple = Float(pal.dapple * (1 - 0.55 * clouds))
         u.skyTop = f4(pal.skyTop); u.skyLow = f4(pal.skyLow); u.fogc = f4(pal.fog); u.light = f4(pal.light)
+        // Unused fourth components carry the night and warm light weights.
+        u.light.w = Float(pal.scene.sky.x)
+        u.skyTop.w = Float(pal.scene.sky.y + pal.scene.sky.w)
         u.w = Int32(w); u.h = Int32(h); u.stars = pal.stars ? 1 : 0; u.nBumps = Int32(bumps.count)
         u.sCam = Float(s); u.sOff = Float(s - s0); u.nPts = Int32(pts.count); u.woodblock = woodblock ? (ProcessInfo.processInfo.environment["LOOK"] == "print" ? 1 : (ProcessInfo.processInfo.environment["LOOK"] == "line" ? 2 : 3)) : 0
         let tm = path.terms.map { SIMD4(Float($0.a), Float($0.l), Float($0.p), 0) }
@@ -1140,7 +1161,7 @@ final class GPU {
             // Snow cover stays intact even when the falling snow eases.
             u.weather = SIMD4(Float(clouds), 0, 1, -4)
             u.edgeFade = Float(min(w, h)) * 0.074
-            u.lamplight = pal.stars ? 0.58 : 1
+            u.lamplight = Float(pal.scene.lights)
             if let crossing, crossing.station - s < 78 {
                 u.flow = crossing.fishing ? Float(crossing.bend) : 0
                 u.stream = SIMD4(Float(crossing.center.x), Float(crossing.center.y), Float(crossing.right.x), Float(crossing.right.y))
@@ -1269,13 +1290,6 @@ final class GPU {
             let padY = Int(ceil(0.36 * u.f)) + 2
             let skyW = w + 2*padX, skyH = h + 2*padY
             let padding = SIMD2(Float(padX), Float(padY))
-            if mt.paintedSky == nil {
-                let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: skyW, height: skyH, mipmapped: false)
-                d.storageMode = .private
-                d.usage = [.renderTarget, .shaderRead]
-                mt.paintedSky = device.makeTexture(descriptor: d)
-            }
-            let sky = mt.paintedSky!
             let skyCols = Int(ceil(Float(skyW)/pitch)) + 6
             let skyRows = Int(ceil(Float(skyH)/pitch)) + 6
             let skyCount = skyCols * skyRows * 2
@@ -1291,9 +1305,14 @@ final class GPU {
                 e.setVertexBuffer(field, offset: 0, index: 0)
                 e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: n)
             }
-            func landscape(_ c: MTLComputeCommandEncoder, _ grid: SIMD4<Float>, bakeSky: Bool) {
+            func landscape(_ c: MTLComputeCommandEncoder, _ grid: SIMD4<Float>, sky: Sky? = nil) {
                 var input = u, grid = grid
-                input.baking = bakeSky ? 1 : 0
+                if let sky {
+                    let base = Palette(Scene(sky: sky.weights))
+                    input.baking = 1
+                    input.light = f4(base.light)
+                    input.stars = base.stars ? 1 : 0
+                }
                 c.setComputePipelineState(pipelines.landscapeK)
                 c.setBuffer(mt.depth, offset: 0, index: 0)
                 c.setBuffer(mt.zz, offset: 0, index: 1)
@@ -1338,13 +1357,19 @@ final class GPU {
                 streamPaint = groundPaint(pipelines.streamK, streamGrid, streamCount, 768, MTLClearColor(red: 0.18, green: 0.51, blue: 0.66, alpha: 1))
             }
 
-            // Rasterize the actual sky ribbons at a fixed subpixel phase.
-            // Reusing the result keeps narrow fibres from flashing as we turn.
-            let lightKey = SIMD4(u.light.x, u.light.y, u.light.z, Float(u.stars))
-            if mt.skyLight != lightKey {
+            // Rasterize each sky once, at a fixed subpixel phase. Moving the
+            // sun or rebuilding the ribbons every frame would shimmer on pans.
+            var weights = SIMD4<Float>(pal.scene.sky)
+            for (i, phase) in Sky.allCases.enumerated() {
+                if weights[i] <= 0 { mt.skies[i] = nil; continue }
+                if mt.skies[i] != nil { continue }
+                let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: skyW, height: skyH, mipmapped: false)
+                d.storageMode = .private
+                d.usage = [.renderTarget, .shaderRead]
+                let sky = device.makeTexture(descriptor: d)!
                 let bake = cb.makeComputeCommandEncoder()!
                 let skyLayout = SIMD4(Float(skyCols), Float(skyRows), -padding.x / Float(h), -padding.y / Float(h))
-                landscape(bake, skyLayout, bakeSky: true)
+                landscape(bake, skyLayout, sky: phase)
                 bake.endEncoding()
                 pass([(sky, MTLClearColor(red: 0.30, green: 0.34, blue: 0.41, alpha: 1))]) { e in
                     var viewport = u
@@ -1352,11 +1377,11 @@ final class GPU {
                     e.setVertexBytes(&viewport, length: MemoryLayout<GU>.size, index: 2)
                     drawField(e, skyCount)
                 }
-                mt.skyLight = lightKey
+                mt.skies[i] = sky
                 mark("sky")
             }
             let c = cb.makeComputeCommandEncoder()!
-            landscape(c, layout, bakeSky: false)
+            landscape(c, layout)
             c.endEncoding()
             mark("terrain strokes")
             snow.prune(t)
@@ -1407,7 +1432,9 @@ final class GPU {
                 var skyOrigin = padding + SIMD2(layout.z, layout.w)*Float(h)
                 c.setBytes(&skyOrigin, length: MemoryLayout<SIMD2<Float>>.size, index: 9)
                 c.setTexture(mt.canvas, index: 0)
-                c.setTexture(sky, index: 1)
+                c.setBytes(&weights, length: MemoryLayout<SIMD4<Float>>.size, index: 10)
+                let fallback = mt.skies.first { $0 != nil }!
+                for i in mt.skies.indices { c.setTexture(mt.skies[i] ?? fallback, index: 4+i) }
                 c.setTexture(out, index: 3)
                 c.setComputePipelineState(pipelines.linenK)
                 c.dispatchThreads(grid, threadsPerThreadgroup: group)
@@ -1558,14 +1585,14 @@ final class GPU {
     // This isolates the subpixel jump from tree parallax and falling snow.
     func checkSky() {
         let forest = Forest(), w = 1280, h = 800
-        func frame(_ hour: Int) -> Data {
-            let light = palette(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date())!)
+        func frame(_ hour: Double) -> Data {
+            let light = Palette(Scene(sky: Sky.automatic(hour * 3600)))
             let output = render(forest, 7, w, h, light, painting: true)
             return (image(output).dataProvider!.data! as Data).prefix(w * 4 * 255)
         }
         let day = frame(11), mt = targets[SIMD2(w, h)]!
         let anchor = mt.skyAnchor!
-        let daySky = image(mt.paintedSky!).dataProvider!.data! as Data
+        let daySky = image(mt.skies[2]!).dataProvider!.data! as Data
         precondition(frame(11) == day, "still sky changed")
         mt.skyAnchor = anchor - SIMD2(1 / (32 * 0.29 * Float(h)), 0)
         let moved = frame(11)
@@ -1573,8 +1600,18 @@ final class GPU {
         for (a, b) in zip(day, moved) { peak = max(peak, abs(Int(a) - Int(b))) }
         precondition(peak > 0 && peak <= 32, "sky pan stalled or flashed (peak \(peak))")
         mt.skyAnchor = anchor
-        _ = frame(23)
-        precondition((image(mt.paintedSky!).dataProvider!.data! as Data) != daySky, "night kept the daylight sky")
+        let night = frame(23)
+        precondition((image(mt.skies[0]!).dataProvider!.data! as Data) != daySky, "night kept the daylight sky")
+        let sunrise = frame(6)
+        precondition(mt.skies[0] != nil && mt.skies[1] != nil && mt.skies[2] == nil)
+        precondition(sunrise == frame(6) && sunrise != night && sunrise != frame(7))
+        precondition(frame(7) != frame(17), "dawn and sunset should have distinct skies")
+        for hour in [6.0, 8.5, 16.5, 18.0] {
+            let before = frame(hour-0.5/3600), after = frame(hour+0.5/3600)
+            var change = 0
+            for (a,b) in zip(before, after) { change += abs(Int(a)-Int(b)) }
+            precondition(change < before.count / 2, "sky flashed across a palette change")
+        }
         precondition(frame(11) == day, "daylight did not return")
         print("sky pan peak \(peak)/255, still frame and day/night checks passed")
     }
@@ -1680,10 +1717,12 @@ if CommandLine.arguments.contains("--christmas-selftest") {
 let paintedLook = !CommandLine.arguments.contains("--classic")
 func usage(_ code: Int32) -> Never {
     let text = """
-    slop [--classic] [--fireside | --fireside-portrait]
+    slop [--classic] [--fireside | --fireside-portrait] [--schedule FILE]
+    slop --check-schedule FILE
     slop --library | --library-cover | --worlds
     slop [options] --frame FILE.png SECONDS HOUR WIDTHxHEIGHT
     slop [options] --raw WIDTH HEIGHT FPS FRAMES START_SECONDS HOUR|now
+    HOUR can also be HH:mm or HH:mm:ss. Put --schedule before --frame or --raw.
     A frame count of zero streams in real time. Raw output is BGRA.
     In the forest, press K for snow or S for lights.
     In --library, use the left and right arrows to bank or D to dive.
@@ -1694,7 +1733,27 @@ func usage(_ code: Int32) -> Never {
     exit(code)
 }
 if CommandLine.arguments.contains("--help") { usage(0) }
-let options = Array(CommandLine.arguments.dropFirst())
+func clockValue(_ arg: String) -> Double? {
+    if let hour = Int(arg), (0...23).contains(hour) { return Double(hour*3600) }
+    return parseClock(arg).map(Double.init)
+}
+
+var options = Array(CommandLine.arguments.dropFirst())
+if options.first == "--check-schedule" {
+    guard options.count == 2 else { usage(2) }
+    do {
+        let plan = try Schedule(data: Schedule.read(options[1]))
+        print("Valid schedule (\(plan.summary))")
+        exit(0)
+    } catch { fputs("Invalid schedule (\(error))\n", stderr); exit(2) }
+}
+let schedule: ScheduleFile?
+if let i = options.firstIndex(of: "--schedule") {
+    guard i+1 < options.count, !options[i+1].hasPrefix("--") else { usage(2) }
+    schedule = ScheduleFile(path: options[i+1])
+    options.removeSubrange(i...i+1)
+} else { schedule = nil }
+
 let flags = options.prefix { $0 != "--frame" && $0 != "--raw" }
 let scene: RenderMode
 switch Array(flags) {
@@ -1709,13 +1768,12 @@ default: usage(2)
 if let i = options.firstIndex(of: "--frame") {
     let a = Array(options.dropFirst(i+1))
     guard a.count == 4, let t = Double(a[1]), t.isFinite, (0...2_000_000).contains(t),
-          let hour = Int(a[2]), (0...23).contains(hour),
-          let when = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) else { usage(2) }
+          let clock = clockValue(a[2]) else { usage(2) }
     let size = a[3].split(separator: "x", omittingEmptySubsequences: false).compactMap { Int($0) }
     guard size.count == 2, size.allSatisfy({ (64...4096).contains($0) }),
           a[3] == "\(size[0])x\(size[1])", a[0].lowercased().hasSuffix(".png") else { usage(2) }
     let forest = Forest(), gpu = GPU(scene: scene)
-    let frame = gpu.render(forest, t, size[0], size[1], palette(when), christmas: true, painting: paintedLook)
+    let frame = gpu.show(forest, t, size[0], size[1], clock: clock)
     let url = URL(fileURLWithPath: a[0])
     guard let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { exit(1) }
     CGImageDestinationAddImage(dest, gpu.image(frame), nil)
@@ -1729,15 +1787,15 @@ if let n = options.firstIndex(of: "--raw") {
           let count = Int(args[3]), let offset = Double(args[4]), offset.isFinite,
           (64...4096).contains(w), (64...4096).contains(h), (1...120).contains(rate),
           count >= 0, (0...2000000).contains(offset), w % 16 == 0, h % 2 == 0,
-          args[5] == "now" || (0...23).contains(Int(args[5]) ?? -1) else {
+          args[5] == "now" || clockValue(args[5]) != nil else {
         FileHandle.standardError.write(Data("Usage --raw WIDTH HEIGHT FPS FRAMES START_SECONDS HOUR|now\n".utf8))
         exit(2)
     }
+    let fixed = clockValue(args[5])
     let gpu = GPU(scene: scene), forest = Forest()
     let bytes = w * h * 4
     let buffer = gpu.device.makeBuffer(length: bytes, options: .storageModeShared)!
     let data = Data(bytesNoCopy: buffer.contents(), count: bytes, deallocator: .none)
-    let fixed = Int(args[5]).flatMap { Calendar.current.date(bySettingHour: $0, minute: 0, second: 0, of: Date()) }.map { palette($0) }
     let start = CACurrentMediaTime()
     var frame = 0
     while count == 0 || frame < count {
@@ -1747,7 +1805,8 @@ if let n = options.firstIndex(of: "--raw") {
                 if delay > 0 { Thread.sleep(forTimeInterval: delay) }
             }
             let t = offset + (count == 0 ? CACurrentMediaTime() - start : Double(frame) / Double(rate))
-            let texture = gpu.render(forest, t, w, h, fixed ?? palette(), christmas: true, painting: paintedLook)
+            let clock = fixed.map { $0 + (schedule == nil ? 0 : t-offset) } ?? localTime()
+            let texture = gpu.show(forest, t, w, h, clock: clock)
             let command = gpu.queue.makeCommandBuffer()!, copy = command.makeBlitCommandEncoder()!
             copy.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(),
                       sourceSize: MTLSize(width: w, height: h, depth: 1), to: buffer,

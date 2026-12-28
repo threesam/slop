@@ -25,7 +25,7 @@ cd slop
 
 Use the green window button for full screen. Press **K** to shake snow off the branches, **S** to flicker the lights, **Space** to pause, or **Esc** to quit. The window targets 60 frames per second and scales its render surface up to 1920 × 1080. Performance depends on the GPU.
 
-The forest clock follows local daylight, dusk, night and dawn. Every launch picks a fresh seed. Set `PIXEL_SEED` to revisit a trail.
+Every launch picks a fresh seed. Set `PIXEL_SEED` to revisit a trail.
 
 ```sh
 PIXEL_SEED=21 ./build/slop --fireside
@@ -33,6 +33,44 @@ PIXEL_WEATHER=snow FOREST=birch ./build/slop --classic
 ```
 
 The weather presets are `clear`, `rain` and `snow`. The forest overrides are `fir`, `pine`, `bare` and `birch`. Leave both unset for the usual winter walk. The classic look uses the original shapes and colors. The default look paints the scene with individual brush marks.
+
+## Change the walk while it runs
+
+The painted forest follows a daily cycle on the Mac’s local clock. Night fades into dawn from 05:45 to 06:15, morning into daylight from 08:00 to 09:00, daylight into sunset from 16:00 to 17:00, and sunset into night from 17:45 to 18:15. These are fixed artistic timings. Walking speed and position are independent of the clock.
+
+Start with the [example schedule](show.example.json). The local copy is ignored by Git.
+
+~~~sh
+test -f show.local.json || cp show.example.json show.local.json
+./build/slop --check-schedule show.local.json
+PIXEL_SEED=21 ./build/slop --fireside --schedule show.local.json
+~~~
+
+Edit and save the local copy while the window stays open. This example turns down the snow and mist around sunrise, then shakes the branches at seven.
+
+~~~json
+{
+  "base": { "sky": "auto", "snow": 1, "lights": 1, "mist": 1 },
+  "scenes": [
+    { "from": "05:45", "until": "07:30", "snow": 0.3, "mist": 0.5, "fade": 90 }
+  ],
+  "events": [
+    { "at": "07:00", "effect": "shake" }
+  ]
+}
+~~~
+
+- **Base** sets the usual look. Sky can be auto, night, dawn, day or sunset. Snow and mist range from 0 to 2, and garland lights from 0 to 1. Each starts at 1. Reducing falling snow leaves the snow cover in place.
+- **Scenes** override only the named settings. Use 24-hour local times with optional seconds. Scenes repeat daily, can span midnight and cannot overlap. Fade is seconds at each end, up to half the scene. It defaults to 10 seconds or half the scene, whichever is shorter. Set it to 0 for a cut.
+- **Events** trigger once when the clock reaches their time each day. Use shake for falling branch snow and sizzle for flickering bulbs. Past effects are skipped at startup and after long pauses.
+
+The file can hold up to 256 scenes and 256 events within 64 KiB. A background task checks it twice a second. Valid edits ease in over two seconds. A missing, partial or invalid file leaves the last accepted plan running. The window starts with natural settings if the initial file fails validation. Diagnostics go to standard error. Save a complete document with an editor that replaces files atomically. Remove a future cue to cancel it.
+
+Rehearse a particular time with a separate still. The walk position below is seven seconds into the trail.
+
+~~~sh
+PIXEL_SEED=21 ./build/slop --schedule show.local.json --frame sunrise.png 7 06:00 640x360
+~~~
 
 ## Library Fall
 
@@ -90,7 +128,7 @@ Other good places to start are [Woodland.swift](src/Woodland.swift) for camp pla
 
 ## Export a still or a clip
 
-The last three arguments to `--frame` are scene time in seconds, hour of day from 0 to 23, and pixel dimensions.
+The last three arguments to `--frame` are scene time in seconds, local time (hour from 0 to 23, HH:mm or HH:mm:ss), and pixel dimensions.
 
 ```sh
 PIXEL_SEED=21 ./build/slop --frame creek.png 99 17 1920x1080
@@ -107,10 +145,12 @@ PIXEL_SEED=21 ./build/slop --raw 1280 720 30 450 94 17 |
 
 The six raw arguments are width, height, fps, frame count, start time and hour. Use a width divisible by 16 and an even height. A positive count renders exact time steps as fast as possible. Use zero for paced, continuous output and `now` for the local clock.
 
+Put `--schedule FILE` before `--raw` to enable edits during export. With a schedule, a numeric clock advances from the specified time as the walk advances. Without a schedule the numeric clock stays fixed. Use `now` for real-time lighting.
+
 ## Check a change
 
 The library checks cover flight, collisions, book breakups, replay and both camera views. The Three Worlds checks cover connected flights of stairs, switch clearances, transitions and replay after seeking backwards.
 
-Run `./test.sh` on a Mac with a working Metal device. It rebuilds, checks the forest and wildlife rules, tests motion on the trail, sky and water, exercises the snow and light effects and checks the fireside and export modes.
+Run `./test.sh` on a Mac with a working Metal device and Python 3.9 or newer. It rebuilds, checks forest and wildlife rules, tests motion on the trail, sky and water, exercises snow and light effects, and checks fireside and export modes. It also simulates a day and edits the schedule during rendering.
 
 [MIT licensed](LICENSE). Fork it, make a new trail, and share what you build.

@@ -3,3 +3,5 @@ build/
 *.mp4
 *.mov
 *.bgra
+show.local.json
+__pycache__/

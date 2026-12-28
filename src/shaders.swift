@@ -362,7 +362,7 @@ FOut paintThing(VOut in, constant P* prims, constant T* things, constant U& u) {
         col *= 0.97f + 0.04f * sin(u.t * 0.85f + p.p.w);
         FOut o = put(col, true, t, u);
         float halo = (u.stars ? 0.58f : 0.43f) + max(0.0f,p.q.y);
-        o.c *= t.decoration * (1.0f+min(0.0f,p.q.y)) * mix(halo * exp(-0.25f * d * d), 1.0f, core);
+        o.c *= u.lamplight * t.decoration * (1.0f+min(0.0f,p.q.y)) * mix(halo * exp(-0.25f * d * d), 1.0f, core);
         return o;
     }
 
@@ -1482,6 +1482,12 @@ float3 sky(float2 q, float v, constant U& u, thread float& angle, thread float& 
     return c;
 }
 
+float3 pigment(float3 c, constant U& u) {
+    float3 night = c*float3(.275,.483,.762)+float3(.003,.039,.11);
+    float3 warm = c*float3(1.03,.753,.723)+float3(.066,.022,.04);
+    return c*(1-u.light.w-u.skyTop.w) + night*u.light.w + warm*u.skyTop.w;
+}
+
 float3 snowfield(float2 p, float z, float rel, float2 q, float v, constant U& u,
                  constant float2* pts, thread float& angle, thread float& bend) {
     float w = sin(12*q.x+1.41*sin(q.y*17))+.69*sin(6*q.x+21*q.y);
@@ -1540,8 +1546,7 @@ float3 snowfield(float2 p, float z, float rel, float2 q, float v, constant U& u,
             bend = mix(bend,.14*w,wet);
         }
     }
-    if (u.stars) c = c*float3(.275,.483,.762)+float3(.003,.039,.11);
-    else if (u.light.y<.9) c = c*float3(1.03,.753,.723)+float3(.066,.022,.04);
+    c = pigment(c,u);
     return c;
 }
 } // namespace pleinair
@@ -1585,7 +1590,7 @@ kernel void paintLand(device const float* depth [[buffer(0)]], device const floa
     float thick = (layer ? .16+.26*r.x : .71+.30*r.x)*pitch;
     float2 axis = pleinair::turn(theta+.34*(r.x-.5));
     float3 variation = float3(.217,.082,-.171)*(r.y-.5)+float3(-.05,.177,.177)*(r.w-.5);
-    c = c*(.79+.38*r.z)+variation*(u.stars ? .59 : .99);
+    c = c*(.79+.38*r.z)+variation*(u.baking != 0 ? (u.stars ? .59 : .99) : mix(.99f,.59f,u.light.w));
     BrushMark m;
     m.segment = float4(centre-axis*reach,centre+axis*reach);
     m.pressure = float4(thick,thick*(.39+.64*r.w),bend*pitch,0);
@@ -1666,8 +1671,7 @@ fragment half4 streamF(float4 pos [[position]], constant U& u [[buffer(2)]],
         c = mix(c,float3(.71,.887,.942),.23);
     }
     c = mix(c,float3(.73,.919,.964),.42*sm(-.72,-.09,shore));
-    if (u.stars) c = c*float3(.275,.483,.762)+float3(.003,.039,.11);
-    else if (u.light.y<.9) c = c*float3(1.03,.753,.723)+float3(.066,.022,.04);
+    c = pleinair::pigment(c,u);
     return half4(half3(c),half(alpha));
 }
 
@@ -1863,25 +1867,30 @@ fragment half4 objectF(BrushPoint in [[stage_in]], device const float* terrain [
     if (in.shape.z < 1) p = mix(bare.sample(linear,in.local),p,half(in.shape.z));
     if (p.a < .002h) discard_fragment();
     half3 c = p.rgb/p.a;
-    half3 fog = u.light.y < .9 ? half3(.922,.580,.471) : half3(.655,.769,.839);
-    if (u.stars) {
-        fog = half3(.094,.208,.502);
-        half v = dot(c,half3(.24,.61,.15));
-        c = c*half3(.26,.42,.66)+half3(.018,.052,.14)*(.32h+v)
-            + half3(.62,.29,.033)*max(0.h,c.r-c.b);
-    } else c *= half3(u.light.xyz);
+    half night = half(u.light.w), warm = half(u.skyTop.w);
+    half3 fog = half3(.655,.769,.839)*(1.h-night-warm)
+        + half3(.922,.580,.471)*warm + half3(.094,.208,.502)*night;
+    half v = dot(c,half3(.24,.61,.15));
+    c = c*(half3(u.light.xyz)+night*half3(.06,.18,.32))
+        + night*(half3(.018,.052,.14)*(.32h+v) + half3(.62,.29,.033)*max(0.h,c.r-c.b));
     return half4(mix(c,fog,half(in.shape.y)),p.a*half(in.shape.w));
 }
 
 // The foreground pass stores premultiplied paint. Pan the sky underneath
 // using fractional texel positions, then apply canvas tooth and the edge fade.
-kernel void finishPainting(texture2d<float> canvas [[texture(0)]], texture2d<float> sky [[texture(1)]],
+kernel void finishPainting(texture2d<float> canvas [[texture(0)]],
+                           array<texture2d<float>,4> skies [[texture(4)]],
+                           constant float4& weights [[buffer(10)]],
                            texture2d<float,access::write> output [[texture(3)]],
                            constant U& u [[buffer(2)]], constant float2& origin [[buffer(9)]],
                            uint2 id [[thread_position_in_grid]]) {
     constexpr sampler smoothSky(coord::pixel, address::clamp_to_edge, filter::linear);
     float4 paint = canvas.read(id);
-    float3 c = paint.rgb + (1-paint.a)*sky.sample(smoothSky,float2(id)+.5+origin).rgb;
+    float3 sky = 0;
+    for (int i=0; i<4; ++i) {
+        if (weights[i] > 0) sky += weights[i]*skies[i].sample(smoothSky,float2(id)+.5+origin).rgb;
+    }
+    float3 c = paint.rgb + (1-paint.a)*sky;
     float linen = .010*sin(id.x*2.13)*cos(id.y*2.43)+.028*(H(id.x,id.y,3050)-.5);
     output.write(framed(saturate(c+linen),id,u),id);
 }

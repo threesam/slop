@@ -1,0 +1,11 @@
+{
+  "base": { "sky": "auto", "snow": 1, "lights": 1, "mist": 1 },
+  "scenes": [
+    { "from": "05:45", "until": "07:15", "snow": 0.35, "mist": 0.5, "fade": 90 },
+    { "from": "16:00", "until": "17:00", "snow": 1.5, "fade": 120 }
+  ],
+  "events": [
+    { "at": "16:30", "effect": "sizzle" },
+    { "at": "16:30:04", "effect": "shake" }
+  ]
+}

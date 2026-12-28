@@ -41,7 +41,7 @@ final class BrushForest {
     private var series = 0, next = 0
     private var fog = Colour.zero
     private var light = Colour(repeating: 1)
-    private var night = false
+    private var night: Float = 0
 
     // Cache a pair of transparent paintings per tree, with exactly the same
     // branches in both. Light, distance, snow and the moving ornaments stay live.
@@ -252,9 +252,9 @@ final class BrushForest {
             let v = simd_dot(c, Colour(0.24,0.61,0.15))
             c += (c-v)*0.22
             c = c*light
-            if night {
-                c += Colour(0.018,0.052,0.14) * (0.32+v)
-                c += Colour(0.62,0.29,0.033)*max(0,colour.x-colour.z)
+            if night > 0 {
+                c += Colour(0.018,0.052,0.14) * ((0.32+v)*night)
+                c += Colour(0.62,0.29,0.033)*(max(0,colour.x-colour.z)*night)
             }
             c += (fog-c)*haze
         }
@@ -525,9 +525,9 @@ final class BrushForest {
         beginPaint(things,prims)
         cover = Float(snow.cover(t)); falls = snow.falls; now = t
         width = Float(u.w); height = Float(u.h); unit = height/800
-        night = u.stars != 0
-        light = night ? Colour(0.26,0.42,0.66) : Colour(u.light.x,u.light.y,u.light.z)
-        fog = night ? rgb(0x183580) : (u.light.y < 0.9 ? rgb(0xeb9478) : rgb(0xa7c4d6))
+        night = u.light.w
+        light = Colour(u.light.x,u.light.y,u.light.z) + Colour(0.06,0.18,0.32)*night
+        fog = rgb(0xa7c4d6)*(1-night-u.skyTop.w) + rgb(0xeb9478)*u.skyTop.w + rgb(0x183580)*night
         marks.removeAll(keepingCapacity:true)
         var previous: Int32 = -1, piece = 0
         for p in prims {
@@ -557,7 +557,7 @@ final class BrushForest {
                 if shape == 1 {
                     shaft(a,b,p.q.x*sc,p.q.y*sc,c,glow:lit)
                 } else {
-                    let dark = night ? rgb(0x050e2a) : rgb(0x374484)
+                    let dark = rgb(0x374484)*(1-night) + rgb(0x050e2a)*night
                     mass(a,rx,ry,Point(p.q.x,-p.q.y),shape == 3 ? dark : c,shape == 3 ? 0.30 : 1,glow:lit)
                 }
                 continue
@@ -593,7 +593,7 @@ final class BrushForest {
                 let r = max(1.25*unit,rx)
                 let hues = [0xfa421d,0xffb819,0x45c794,0x6fa5ff,0xffcf5a]
                 let flare = max(0,p.q.y)
-                let power = t.decoration*(1+min(0,p.q.y))
+                let power = t.decoration*u.lamplight*(1+min(0,p.q.y))
                 let gold = rgb(hues[Int(p.q.x)%hues.count])*(1+flare)
                 let dir = Point(0.33,-0.94)
                 let halo = r*(1+0.65*flare)
