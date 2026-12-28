@@ -26,15 +26,24 @@ def log(message):
     print(message, file=sys.stderr, flush=True)
 
 
-def next_time(value):
+def next_time(value, now=None):
     """Next occurrence on the director's local clock, including across midnight."""
     fmt = "%H:%M" if len(value) == 5 else "%H:%M:%S"
     parsed = datetime.strptime(value, fmt)
     if parsed.strftime(fmt) != value:
         raise ValueError("use HH:mm or HH:mm:ss")
-    now = datetime.now()
-    when = datetime.combine(now.date(), parsed.time())
-    return (when if when > now else when + timedelta(days=1)).timestamp()
+    if now is None:
+        now = time.time()
+    today = datetime.fromtimestamp(now).date()
+    # A wall time can occur twice in autumn or not at all in spring.
+    # Tomorrow itself may be the skipped day, so also try the day after.
+    for offset in range(3):
+        when = datetime.combine(today + timedelta(days=offset), parsed.time())
+        for fold in (0, 1):
+            stamp = when.replace(fold=fold).timestamp()
+            if stamp > now and datetime.fromtimestamp(stamp) == when:
+                return stamp
+    raise ValueError("no upcoming local occurrence")
 
 
 def discard_snapshot(path):

@@ -37,7 +37,7 @@ When ready, choose one command.
 | `python3 director.py cancel` | Cancel a pending switch, including one already warming up. |
 | `python3 director.py rollback` | Cancel a pending switch and return to the previous renderer if it is available. |
 
-A command receipt confirms delivery. Check the first terminal for the actual switch, rejection or rollback. One build can be queued at a time. A new request supersedes the pending one. Later compilations cannot alter a queued snapshot. Stopping the director discards the queue. Ctrl-C ends this rehearsal.
+A command receipt confirms delivery. Check the first terminal for the actual switch, rejection or rollback. A repeated local time targets the next occurrence still ahead. A skipped hour moves the cue to the next day with that time. One build can be queued at a time. A new request supersedes the pending one. Later compilations cannot alter a queued snapshot. Stopping the director discards the queue. Ctrl-C ends this rehearsal.
 
 ## What stays continuous
 

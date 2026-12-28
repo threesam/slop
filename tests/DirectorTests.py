@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 import os
 from pathlib import Path
+import runpy
 import shutil
 import signal
 import struct
@@ -41,6 +42,22 @@ def timed_out(*_):
 
 signal.signal(signal.SIGALRM, timed_out)
 signal.alarm(50)
+next_time = runpy.run_path(str(ROOT / "director.py"))["next_time"]
+original_zone = os.environ.get("TZ")
+try:
+    os.environ["TZ"] = "America/Chicago"
+    time.tzset()
+    second_hour = datetime(2027, 11, 7, 1, 5, fold=1).timestamp()
+    assert next_time("01:30", second_hour) == second_hour + 25*60
+    spring = datetime(2027, 3, 13, 16).timestamp()
+    assert next_time("02:30", spring) == datetime(2027, 3, 15, 2, 30).timestamp()
+finally:
+    if original_zone is None:
+        os.environ.pop("TZ")
+    else:
+        os.environ["TZ"] = original_zone
+    time.tzset()
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     shutil.copy2(ROOT / "director.py", folder / "director.py")
