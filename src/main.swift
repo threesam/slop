@@ -1755,6 +1755,7 @@ if let i = options.firstIndex(of: "--schedule") {
 } else { schedule = nil }
 
 let flags = options.prefix { $0 != "--frame" && $0 != "--raw" }
+    .filter { $0 != "--driven" || !options.contains("--raw") }
 let scene: RenderMode
 switch Array(flags) {
 case ["--worlds"]: scene = .worlds
@@ -1792,6 +1793,13 @@ if let n = options.firstIndex(of: "--raw") {
         exit(2)
     }
     let fixed = clockValue(args[5])
+    // Private pipe protocol used by director.py. The director owns the
+    // timeline, so a replacement process can join halfway through a walk.
+    let driven = options.contains("--driven")
+    if driven && (count != 0 || fixed != nil) { usage(2) }
+    // A new process has no previous plan to fall back to. Reject it if
+    // the file is mid-edit so it cannot replace a working scheduled show.
+    if driven, let schedule, schedule.snapshot() == nil { exit(2) }
     let gpu = GPU(scene: scene), forest = Forest()
     let bytes = w * h * 4
     let buffer = gpu.device.makeBuffer(length: bytes, options: .storageModeShared)!
@@ -1799,13 +1807,23 @@ if let n = options.firstIndex(of: "--raw") {
     let start = CACurrentMediaTime()
     var frame = 0
     while count == 0 || frame < count {
+        var requestedClock: Double?
+        if driven {
+            guard let line = readLine() else { break }
+            let request = line.split(separator: " ")
+            guard request.count == 2, let index = Int(request[0]), index >= frame,
+                  offset + Double(index)/Double(rate) <= 2_000_000,
+                  let epoch = Double(request[1]), (0...4_102_444_800).contains(epoch) else { exit(2) }
+            frame = index
+            requestedClock = localTime(Date(timeIntervalSince1970: epoch))
+        }
         autoreleasepool {
-            if count == 0 {
+            if count == 0 && !driven {
                 let delay = start + Double(frame) / Double(rate) - CACurrentMediaTime()
                 if delay > 0 { Thread.sleep(forTimeInterval: delay) }
             }
-            let t = offset + (count == 0 ? CACurrentMediaTime() - start : Double(frame) / Double(rate))
-            let clock = fixed.map { $0 + (schedule == nil ? 0 : t-offset) } ?? localTime()
+            let t = offset + (count == 0 && !driven ? CACurrentMediaTime() - start : Double(frame) / Double(rate))
+            let clock = requestedClock ?? fixed.map { $0 + (schedule == nil ? 0 : t-offset) } ?? localTime()
             let texture = gpu.show(forest, t, w, h, clock: clock)
             let command = gpu.queue.makeCommandBuffer()!, copy = command.makeBlitCommandEncoder()!
             copy.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(),
@@ -1815,7 +1833,10 @@ if let n = options.firstIndex(of: "--raw") {
             command.commit()
             command.waitUntilCompleted()
             guard command.status == .completed else { exit(1) }
-            do { try FileHandle.standardOutput.write(contentsOf: data) } catch { exit(1) }
+            do {
+                if driven { try FileHandle.standardOutput.write(contentsOf: Data("frame \(frame)\n".utf8)) }
+                try FileHandle.standardOutput.write(contentsOf: data)
+            } catch { exit(1) }
         }
         frame += 1
     }

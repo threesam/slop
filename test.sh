@@ -58,4 +58,5 @@ if ./build/slop --frame "$tmp/bad.png" 2 25 1920x1080 2>/dev/null; then
   exit 1
 fi
 echo "Fireside, frame size and CLI checks passed"
+python3 tests/DirectorTests.py
 python3 tests/LiveEdits.py

@@ -72,6 +72,8 @@ Rehearse a particular time with a separate still. The walk position below is sev
 PIXEL_SEED=21 ./build/slop --schedule show.local.json --frame sunrise.png 7 06:00 640x360
 ~~~
 
+For live code changes to **raw video**, see [switching renderer builds](docs/director.md). A window or pipe already launched with an older executable keeps that executable. Enabling the schedule reader or director requires opting in at launch.
+
 ## Library Fall
 
 ![Looking down between the library galleries as readers and loose pages fall past](docs/library.jpg)
@@ -151,6 +153,6 @@ Put `--schedule FILE` before `--raw` to enable edits during export. With a sched
 
 The library checks cover flight, collisions, book breakups, replay and both camera views. The Three Worlds checks cover connected flights of stairs, switch clearances, transitions and replay after seeking backwards.
 
-Run `./test.sh` on a Mac with a working Metal device and Python 3.9 or newer. It rebuilds, checks forest and wildlife rules, tests motion on the trail, sky and water, exercises snow and light effects, and checks fireside and export modes. It also simulates a day and edits the schedule during rendering.
+Run `./test.sh` on a Mac with a working Metal device and Python 3.9 or newer. It rebuilds, checks forest and wildlife rules, tests motion on the trail, sky and water, exercises snow and light effects, and checks fireside and export modes. It also simulates a day, edits the schedule during rendering and rehearses a build switch and recovery in a temporary directory.
 
 [MIT licensed](LICENSE). Fork it, make a new trail, and share what you build.
