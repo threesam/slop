@@ -9,7 +9,7 @@ typealias RGB = SIMD3<Double>
 typealias V2 = SIMD2<Double>
 
 // A new world every launch; PIXEL_SEED=<number> walks the same one again.
-let fixedTest = ["--sizzle-selftest", "--snow-selftest", "--trail-selftest", "--sky-selftest", "--stream-selftest"].contains {
+let fixedTest = ["--worlds-selftest", "--sizzle-selftest", "--snow-selftest", "--trail-selftest", "--sky-selftest", "--stream-selftest"].contains {
     CommandLine.arguments.contains($0)
 }
 let seed: UInt64 = fixedTest || portrait ? 21 :
@@ -662,20 +662,30 @@ private struct ForestPipelines {
 }
 
 enum RenderMode {
-    case forest, library, cover
+    case forest, library, cover, worlds
 
     var title: String {
         switch self {
         case .forest: return portrait ? "Fireside" : "Christmas Forest"
         case .library: return "Library Fall"
         case .cover: return "Library Fall • Cover"
+        case .worlds: return "Three Worlds"
         }
     }
 }
 
 final class GPU {
     private lazy var pipelines = ForestPipelines(device, queue)
-    let library: LibraryFall?
+    private enum Alternate {
+        case library(LibraryFall)
+        case worlds(StairWorld)
+    }
+    private let alternate: Alternate?
+
+    func steer(_ input: LibraryFall.Input) {
+        if case let .library(fall) = alternate { fall.steer(input) }
+    }
+
     let device: MTLDevice, queue: MTLCommandQueue
     private lazy var atlas = TreeAtlas(device: device)
     private var trailPaint: MTLTexture?
@@ -711,9 +721,13 @@ final class GPU {
         self.device = device
         queue = device.makeCommandQueue()!
         switch scene {
-        case .forest: library = nil
+        case .forest: alternate = nil
         case .library, .cover:
-            library = LibraryFall(device, seed: seed, firstPerson: scene == .library, pursuit: true)
+            alternate = .library(LibraryFall(device, seed: seed, firstPerson: scene == .library, pursuit: true))
+        case .worlds:
+            let source = "#define SEED \(seed)UL\n" + stairShaderSource
+            let lib = try! device.makeLibrary(source: source, options: nil)
+            alternate = .worlds(StairWorld(device, lib, themed: true))
         }
     }
 
@@ -756,10 +770,15 @@ final class GPU {
                 painting: Bool = CommandLine.arguments.contains("--vangogh"),
                 presenting drawables: [CAMetalDrawable]? = nil) -> MTLTexture {
         precondition(w > 0 && h > 0, "frame dimensions must be positive")
-        if let library {
+        if let alternate {
             let cb = queue.makeCommandBuffer()!
             let direct = drawables?.count == 1
-            let out = library.encode(cb, t, w, h, into: direct ? drawables?.first?.texture : nil)
+            let target = direct ? drawables?.first?.texture : nil
+            let out: MTLTexture
+            switch alternate {
+            case .library(let fall): out = fall.encode(cb, t, w, h, into: target)
+            case .worlds(let stairs): out = stairs.encode(cb, t, w, h, pal, into: target)
+            }
             return finishFrame(cb, out, direct, drawables)
         }
         let christmas = winterScene || painting
@@ -1605,6 +1624,25 @@ final class GPU {
     }
 }
 
+if CommandLine.arguments.contains("--worlds-selftest") {
+    StairWorld.checkGeometry()
+    let gpu = GPU(scene: .worlds), forest = Forest()
+    func frame(_ time: Double, hour: Int = 11) -> Data {
+        let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date())!
+        let texture = gpu.render(forest, time, 640, 360, palette(date))
+        return gpu.image(texture).dataProvider!.data! as Data
+    }
+    // Seed 21 travels through the station, vent, two switches and return lift.
+    let times = [45.0, 154, 193, 199, 219, 354, 399, 404, 421, 483, 557.8, 561, 579, 695, 705, 714, 735]
+    let images = times.map { frame($0) }
+    precondition(frame(110) != frame(110, hour: 23))
+    precondition(frame(86400) != images[0])
+    for (time, image) in zip(times, images).reversed() {
+        precondition(frame(time) == image && frame(time + 1.0 / 60) != image)
+    }
+    print("Three Worlds motion, day and night, transitions and reverse seeks passed")
+    exit(0)
+}
 if CommandLine.arguments.contains("--library-selftest") {
     LibraryFall.checkFlight()
     LibraryFall.checkReaderMotion()
@@ -1643,7 +1681,7 @@ let paintedLook = !CommandLine.arguments.contains("--classic")
 func usage(_ code: Int32) -> Never {
     let text = """
     slop [--classic] [--fireside | --fireside-portrait]
-    slop --library | --library-cover
+    slop --library | --library-cover | --worlds
     slop [options] --frame FILE.png SECONDS HOUR WIDTHxHEIGHT
     slop [options] --raw WIDTH HEIGHT FPS FRAMES START_SECONDS HOUR|now
     A frame count of zero streams in real time. Raw output is BGRA.
@@ -1660,6 +1698,7 @@ let options = Array(CommandLine.arguments.dropFirst())
 let flags = options.prefix { $0 != "--frame" && $0 != "--raw" }
 let scene: RenderMode
 switch Array(flags) {
+case ["--worlds"]: scene = .worlds
 case ["--library"]: scene = .library
 case ["--library-cover"]: scene = .cover
 case _ where flags.allSatisfy({ ["--classic", "--fireside", "--fireside-portrait"].contains($0) }):

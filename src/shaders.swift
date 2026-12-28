@@ -2,9 +2,26 @@
 // ported line for line (main.swift keeps the scene: path, land, what grows
 // where, and each tree's shape). `SEED` is prepended at runtime, so the hash
 // below gives the same numbers as the Swift `hash`.
-let shaderSource = #"""
+let shaderPrelude = #"""
 #include <metal_stdlib>
 using namespace metal;
+
+// The Swift hash, bit for bit, in 32-bit math.
+float H(int a, int b, int c) {
+    uint h = uint(a) * 0x8da6b343u + uint(b) * 0xd8163841u + uint(c) * 0xcb1ab31fu + uint(SEED ^ (SEED >> 32));
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return float(h >> 8) * (1.0f / 16777216.0f);
+}
+float noise(float x, float y, int k) {
+    float fx = floor(x), fy = floor(y); int xi = int(fx), yi = int(fy);
+    float u = x - fx, v = y - fy, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    float a = H(xi, yi, k), b = H(xi + 1, yi, k), c = H(xi, yi + 1, k), d = H(xi + 1, yi + 1, k);
+    return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
+}
+float sm(float e0, float e1, float x) { float t = clamp((x - e0) / (e1 - e0), 0.0f, 1.0f); return t * t * (3 - 2 * t); }
+"""#
+
+let shaderSource = shaderPrelude + #"""
 
 struct U {
     float2 cam, fwd, rgt;
@@ -35,19 +52,6 @@ constant float3 paper[16] = { float3(244, 235, 216), float3(210, 215, 205), floa
 constant float3 lumW = float3(0.3, 0.59, 0.11);
 constant ushort ink = 15;
 
-// The Swift hash, bit for bit, in 32-bit math.
-float H(int a, int b, int c) {
-    uint h = uint(a) * 0x8da6b343u + uint(b) * 0xd8163841u + uint(c) * 0xcb1ab31fu + uint(SEED ^ (SEED >> 32));
-    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
-    return float(h >> 8) * (1.0f / 16777216.0f);
-}
-float noise(float x, float y, int k) {
-    float fx = floor(x), fy = floor(y); int xi = int(fx), yi = int(fy);
-    float u = x - fx, v = y - fy, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-    float a = H(xi, yi, k), b = H(xi + 1, yi, k), c = H(xi, yi + 1, k), d = H(xi + 1, yi + 1, k);
-    return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
-}
-float sm(float e0, float e1, float x) { float t = clamp((x - e0) / (e1 - e0), 0.0f, 1.0f); return t * t * (3 - 2 * t); }
 int fl(float x) { return int(floor(x)); }
 
 // (height, woods), as Land.sample.

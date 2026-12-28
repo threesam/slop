@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 for test in christmas trail sky stream snow sizzle library; do
   ./build/slop "--$test-selftest"
 done
+PIXEL_STAIRS_WORLD=galaxy PIXEL_STAIRS_MACHINE=silicon ./build/slop --worlds-selftest
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # Replay a shelf impact that splits a book into its covers and loose pages.
@@ -27,6 +28,14 @@ if ./build/slop --library --classic --frame "$tmp/bad.png" 7 12 320x180 2>/dev/n
 fi
 echo "Library replay, motion, viewpoints and scene options passed"
 export PIXEL_SEED=21
+PIXEL_STAIRS_WORLD=water ./build/slop --worlds --frame "$tmp/ocean.png" 45 11 640x360
+PIXEL_STAIRS_WORLD=machine ./build/slop --worlds --frame "$tmp/machine.png" 45 11 640x360
+if cmp -s "$tmp/ocean.png" "$tmp/machine.png"; then
+  echo "Three Worlds starting world did not change" >&2
+  exit 1
+fi
+./build/slop --worlds --raw 320 180 24 3 45 11 > "$tmp/worlds.bgra"
+test "$(wc -c < "$tmp/worlds.bgra")" -eq $((320 * 180 * 4 * 3))
 ./build/slop --fireside-portrait --frame "$tmp/talk.png" 7 17 640x360
 ./build/slop --fireside-portrait --frame "$tmp/reply.png" 10 17 640x360
 ./build/slop --frame "$tmp/elf.png" 7 17 640x360

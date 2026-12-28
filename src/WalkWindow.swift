@@ -53,11 +53,11 @@ final class WalkWindow: NSObject, NSApplicationDelegate, NSWindowDelegate {
             switch scene {
             case .library:
                 switch event.keyCode {
-                case 123: self.gpu.library?.steer(.left)
-                case 124: self.gpu.library?.steer(.right)
+                case 123: self.gpu.steer(.left)
+                case 124: self.gpu.steer(.right)
                 default:
                     guard key == "d" else { return event }
-                    self.gpu.library?.steer(.dive)
+                    self.gpu.steer(.dive)
                 }
             case .forest:
                 switch key {
@@ -65,7 +65,7 @@ final class WalkWindow: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 case "s": self.gpu.flicker.hit(self.now)
                 default: return event
                 }
-            case .cover: return event
+            case .cover, .worlds: return event
             }
             return nil
         }
