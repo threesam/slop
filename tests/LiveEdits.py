@@ -35,6 +35,29 @@ def stop(proc):
     proc.stdout.close()
 
 
+def driven(indices, start=7, *options):
+    request = "".join(f"{index} {1782721000 + index / 10}\n" for index in indices)
+    frames = subprocess.run([ROOT / "build/slop", "--driven", *options, "--raw",
+                             "320", "180", "10", "0", str(start), "now"],
+                            input=request.encode(), stdout=subprocess.PIPE,
+                            check=True, timeout=30).stdout
+    for index in indices:
+        header = f"frame {index}\n".encode()
+        assert frames.startswith(header)
+        image = frames[len(header):len(header) + SIZE]
+        assert len(image) == SIZE
+        frames = frames[len(header) + SIZE:]
+    assert not frames
+    return image
+
+
+# Parallel blending can round a few color channels differently between processes.
+before, after = driven([0, 1260]), driven([1260])
+assert sum(abs(a - b) for a, b in zip(before, after)) < SIZE // 1000, "restarting shifted the painted sky"
+driven([0, 11], 1999999, "--library-cover")
+print("Matched frames across a restart and continued past the maximum start position")
+
+
 with tempfile.TemporaryDirectory() as tmp:
     stage = Path(tmp)
     (stage / "build").mkdir()

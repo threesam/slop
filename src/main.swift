@@ -776,7 +776,10 @@ final class GPU {
         } else { // Still exports and single-frame profiling need a finished image.
             cb.commit()
             cb.waitUntilCompleted()
-            if let e = cb.error { NSLog("slop: GPU frame failed: \(e)") }
+            guard cb.status == .completed else {
+                fputs("Offscreen GPU frame failed. Stopping before writing pixels.\n", stderr)
+                exit(1)
+            }
         }
         return out
     }
@@ -1819,9 +1822,15 @@ if output.first == "--raw" {
         if driven {
             guard let line = readLine() else { break }
             let request = line.split(separator: " ")
+            // Bound a single seek, not the lifetime of a continuously advancing show.
             guard request.count == 2, let index = Int(request[0]), index >= frame,
-                  offset + Double(index)/Double(rate) <= 2_000_000,
+                  index - frame <= 2_000_000 * rate,
                   let epoch = Double(request[1]), (0...4_102_444_800).contains(epoch) else { exit(2) }
+            // All workers start with the same camera-relative sky and brush grid,
+            // even when the first requested frame is halfway through the walk.
+            if frame == 0 && index > 0 && scene == .forest && paintedLook {
+                _ = gpu.render(forest, offset, w, h, palette(), christmas: true, painting: true)
+            }
             frame = index
             requestedClock = localTime(Date(timeIntervalSince1970: epoch))
         }
