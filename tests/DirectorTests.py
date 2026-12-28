@@ -56,6 +56,9 @@ with tempfile.TemporaryDirectory() as tmp:
                                 capture_output=True, timeout=4)
         assert (result.returncode != 0) == reject, result.stderr
 
+    def snapshots():
+        return list((folder / "build/.director").glob("*/*"))
+
     index = 0
 
     def read_frame(*allowed):
@@ -78,6 +81,12 @@ with tempfile.TemporaryDirectory() as tmp:
 
     build(1)
     os.environ["PIXEL_SEED"] = "123"
+    private = folder / "build/.director"
+    private.mkdir()
+    private.chmod(0o755)
+    command("run", reject=True)
+    assert not (private / "lock").exists()
+    private.chmod(0o700)
     with (folder / "director.log").open("wb") as log:
         proc = subprocess.Popen([sys.executable, "director.py", "run", "--width", "64",
                                  "--height", "64", "--fps", str(FPS)], cwd=folder,
@@ -87,10 +96,15 @@ with tempfile.TemporaryDirectory() as tmp:
             command("run", reject=True)
             command("queue", "--at", "25:01", reject=True)
             build(2)
-            command("queue", "--at", (datetime.now() + timedelta(minutes=3)).strftime("%H:%M:%S"))
+            initial = snapshots()
+            assert len(initial) == 1
+            later = (datetime.now() + timedelta(minutes=3)).strftime("%H:%M:%S")
+            command("queue", "--at", later)
+            command("queue", "--at", later)
             command("cancel")
-            for _ in range(4):
+            for _ in range(8):
                 read_frame(1)
+            assert snapshots() == initial, "superseded or canceled build left on disk"
             at = (datetime.now() + timedelta(seconds=4)).replace(microsecond=0)
             command("queue", "--at", at.strftime("%H:%M:%S"))
             build(4)  # A later build must never change the scheduled snapshot.
@@ -109,6 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
             until(3, 1)
             for _ in range(4):
                 read_frame(1)
+            assert snapshots() == initial, "retired or rejected build left on disk"
         finally:
             proc.terminate()
             proc.wait(timeout=5)

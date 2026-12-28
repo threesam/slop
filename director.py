@@ -10,6 +10,7 @@ import secrets
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -36,12 +37,24 @@ def next_time(value):
     return (when if when > now else when + timedelta(days=1)).timestamp()
 
 
+def discard_snapshot(path):
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as error:
+        # The session directory gets another cleanup attempt at shutdown.
+        log(f"Could not remove retired renderer ({error.strerror})")
+
+
 def snapshot(directory):
     # Only the local build can become a renderer. Never execute a path from
     # a schedule or a control message. Later builds cannot alter this copy.
     path = Path(directory) / secrets.token_hex(12)
-    shutil.copyfile("build/slop", path)
-    path.chmod(0o700)
+    try:
+        shutil.copyfile("build/slop", path)
+        path.chmod(0o700)
+    except OSError:
+        discard_snapshot(path)
+        raise
     return path
 
 
@@ -54,18 +67,22 @@ def control(listener, commands, directory):
             return
         with connection:
             connection.settimeout(1)
+            build = None
             try:
                 parts = connection.makefile("rb").readline(64).decode("ascii").split()
                 if parts in (["cancel"], ["rollback"]):
                     command = (parts[0], None, None)
                 elif len(parts) in (1, 2) and parts[0] == "queue":
                     at = next_time(parts[1]) if len(parts) == 2 else None
-                    command = ("queue", snapshot(directory), at)
+                    build = snapshot(directory)
+                    command = ("queue", build, at)
                 else:
                     raise ValueError("invalid command")
                 commands.put_nowait(command)
                 reply = "Request received"
             except (ValueError, OSError, queue.Full):
+                if build is not None:
+                    discard_snapshot(build)
                 reply = "Request rejected. Check the build, time and director log."
             try:
                 connection.sendall(reply.encode("ascii"))
@@ -129,6 +146,7 @@ class Renderer:
                 self.process.wait()
                 self.process.stdin.close()
                 self.process.stdout.close()
+            discard_snapshot(self.build)
 
     def prime(self):
         with self.ready:
@@ -177,7 +195,9 @@ def broadcast(args, commands, initial):
                 if candidate:
                     candidate.stop()
                     candidate = None
-                pending = None
+                if pending:
+                    discard_snapshot(pending[0])
+                    pending = None
                 rolling_back = False
                 if action == "queue":
                     pending = (build, at)
@@ -296,6 +316,9 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     directory = Path(SOCKET).parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise SystemExit("The director needs a private build/.director directory owned by this user")
     with (directory / "lock").open("a") as lock, socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
