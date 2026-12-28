@@ -4,7 +4,7 @@ import QuartzCore
 
 final class WalkWindow: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let forest = Forest()
-    private let gpu = GPU()
+    private let gpu = GPU(scene: scene)
     private let picture = CAMetalLayer()
     private var window: NSWindow!
     private var link: CADisplayLink?
@@ -23,7 +23,7 @@ final class WalkWindow: NSObject, NSApplicationDelegate, NSWindowDelegate {
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = portrait ? "slop • Fireside" : "slop • Christmas Forest"
+        window.title = "slop • \(scene.title)"
         window.contentMinSize = NSSize(width: 480, height: 270)
         window.contentAspectRatio = NSSize(width: 16, height: 9)
         window.collectionBehavior = [.fullScreenPrimary]
@@ -48,11 +48,24 @@ final class WalkWindow: NSObject, NSApplicationDelegate, NSWindowDelegate {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, !event.modifierFlags.contains(.command), !event.isARepeat else { return event }
             if event.keyCode == 53 { NSApp.terminate(nil); return nil }
-            switch event.charactersIgnoringModifiers?.lowercased() {
-            case "k": self.gpu.snow.hit(self.now)
-            case "s": self.gpu.flicker.hit(self.now)
-            case " ": self.paused.toggle(); self.updateLink()
-            default: return event
+            let key = event.charactersIgnoringModifiers?.lowercased()
+            if key == " " { self.paused.toggle(); self.updateLink(); return nil }
+            switch scene {
+            case .library:
+                switch event.keyCode {
+                case 123: self.gpu.library?.steer(.left)
+                case 124: self.gpu.library?.steer(.right)
+                default:
+                    guard key == "d" else { return event }
+                    self.gpu.library?.steer(.dive)
+                }
+            case .forest:
+                switch key {
+                case "k": self.gpu.snow.hit(self.now)
+                case "s": self.gpu.flicker.hit(self.now)
+                default: return event
+                }
+            case .cover: return event
             }
             return nil
         }

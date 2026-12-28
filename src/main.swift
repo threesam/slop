@@ -599,47 +599,16 @@ struct GarlandFlicker {
     }
 }
 
-final class GPU {
-    let device: MTLDevice, queue: MTLCommandQueue
-    private lazy var atlas = TreeAtlas(device: device)
+// Only the walk needs the forest shaders and the brush texture.
+private struct ForestPipelines {
     let thingsPSO, spritePSO, pathPSO, flakePSO, snowfallPSO, opaqueBakePSO, bakePSO: MTLRenderPipelineState
     let groundK, shadeK, keysK, edgesK, inkK, squaresK, lineK: MTLComputePipelineState
-    private let brushPSO, streamPSO, trailPSO, objectPSO, platePSO, clearPSO: MTLRenderPipelineState
-    private var trailPaint: MTLTexture?
-    private lazy var plates: [MTLTexture] = {
-        let size = BrushForest.atlasSize
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size.x, height: size.y, mipmapped: false)
-        d.storageMode = .private; d.usage = [.renderTarget, .shaderRead]
-        return (0..<2).map { _ in device.makeTexture(descriptor: d)! }
-    }()
-    var snow = BranchSnow()
-    var flicker = GarlandFlicker()
-    private var testView = GU()
-    private let streamK: MTLComputePipelineState
-    private var streamPaint: MTLTexture?
-    private let landscapeK, trailK, linenK: MTLComputePipelineState
-    private let brush = BrushForest()
-    private let bristleAtlas: MTLTexture
-    private var field: MTLBuffer?
-    private var targets: [SIMD2<Int>: Targets] = [:]
-    private let slots = (0..<3).map { _ in FrameSlot() }
-    private var slotIndex = 0
-    private var slot: FrameSlot { slots[slotIndex] }
-    func reserve() -> Bool {
-        let next = (slotIndex + 1) % slots.count
-        guard slots[next].available.wait(timeout: .now()) == .success else { return false }
-        slotIndex = next
-        return true
-    }
-    func cancelReservation() { slot.available.signal() }
+    let brushPSO, streamPSO, trailPSO, objectPSO, platePSO, clearPSO: MTLRenderPipelineState
+    let streamK: MTLComputePipelineState
+    let landscapeK, trailK, linenK: MTLComputePipelineState
+    let bristleAtlas: MTLTexture
 
-    init() {
-        // Use the GPU already driving the display.
-        // This avoids a cross-GPU copy when an external monitor is attached.
-        let displayGPU = CGDirectDisplayCopyCurrentMetalDevice(CGMainDisplayID())
-        let device = displayGPU ?? MTLCopyAllDevices().first { $0.isLowPower } ?? MTLCreateSystemDefaultDevice()!
-        self.device = device
-        queue = device.makeCommandQueue()!
+    init(_ device: MTLDevice, _ queue: MTLCommandQueue) {
         let lib = try! device.makeLibrary(source: "#define SEED \(seed)UL\n" + shaderSource, options: nil)
         func pso(_ v: String, _ f: String, _ formats: [MTLPixelFormat], over: Bool = false, premultiplied: Bool = false, blendBoth: Bool = false) -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
@@ -690,6 +659,63 @@ final class GPU {
         startup.commit()
         precondition(MemoryLayout<GU>.size == 288 && MemoryLayout<GT>.stride == 64 && MemoryLayout<GP>.stride == 32 && MemoryLayout<GBump>.stride == 32)
     }
+}
+
+enum RenderMode {
+    case forest, library, cover
+
+    var title: String {
+        switch self {
+        case .forest: return portrait ? "Fireside" : "Christmas Forest"
+        case .library: return "Library Fall"
+        case .cover: return "Library Fall • Cover"
+        }
+    }
+}
+
+final class GPU {
+    private lazy var pipelines = ForestPipelines(device, queue)
+    let library: LibraryFall?
+    let device: MTLDevice, queue: MTLCommandQueue
+    private lazy var atlas = TreeAtlas(device: device)
+    private var trailPaint: MTLTexture?
+    private lazy var plates: [MTLTexture] = {
+        let size = BrushForest.atlasSize
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: size.x, height: size.y, mipmapped: false)
+        d.storageMode = .private; d.usage = [.renderTarget, .shaderRead]
+        return (0..<2).map { _ in device.makeTexture(descriptor: d)! }
+    }()
+    var snow = BranchSnow()
+    var flicker = GarlandFlicker()
+    private var testView = GU()
+    private var streamPaint: MTLTexture?
+    private let brush = BrushForest()
+    private var field: MTLBuffer?
+    private var targets: [SIMD2<Int>: Targets] = [:]
+    private let slots = (0..<3).map { _ in FrameSlot() }
+    private var slotIndex = 0
+    private var slot: FrameSlot { slots[slotIndex] }
+    func reserve() -> Bool {
+        let next = (slotIndex + 1) % slots.count
+        guard slots[next].available.wait(timeout: .now()) == .success else { return false }
+        slotIndex = next
+        return true
+    }
+    func cancelReservation() { slot.available.signal() }
+
+    init(scene: RenderMode = .forest) {
+        // Use the GPU already driving the display.
+        // This avoids a cross-GPU copy when an external monitor is attached.
+        let displayGPU = CGDirectDisplayCopyCurrentMetalDevice(CGMainDisplayID())
+        let device = displayGPU ?? MTLCopyAllDevices().first { $0.isLowPower } ?? MTLCreateSystemDefaultDevice()!
+        self.device = device
+        queue = device.makeCommandQueue()!
+        switch scene {
+        case .forest: library = nil
+        case .library, .cover:
+            library = LibraryFall(device, seed: seed, firstPerson: scene == .library, pursuit: true)
+        }
+    }
 
     // A shared buffer holding `a`, reused (and grown) frame to frame per slot.
     private func upload<T>(_ slot: Int, _ a: [T]) -> MTLBuffer {
@@ -700,11 +726,42 @@ final class GPU {
         return b
     }
 
+    private func finishFrame(_ cb: MTLCommandBuffer, _ out: MTLTexture, _ direct: Bool,
+                             _ drawables: [CAMetalDrawable]?) -> MTLTexture {
+        if let drawables {
+            if !drawables.isEmpty {
+                if !direct {
+                    let blit = cb.makeBlitCommandEncoder()!
+                    for drawable in drawables { blit.copy(from: out, to: drawable.texture) }
+                    blit.endEncoding()
+                }
+                for drawable in drawables { cb.present(drawable) }
+            }
+            let available = slot.available
+            cb.addCompletedHandler { frame in
+                if let e = frame.error { NSLog("slop: GPU frame failed: \(e)") }
+                available.signal()
+            }
+            cb.commit()
+        } else { // Still exports and single-frame profiling need a finished image.
+            cb.commit()
+            cb.waitUntilCompleted()
+            if let e = cb.error { NSLog("slop: GPU frame failed: \(e)") }
+        }
+        return out
+    }
+
     func render(_ forest: Forest, _ t: Double, _ w: Int, _ h: Int, _ pal: Palette, print woodblock: Bool = false,
                 christmas winterScene: Bool = CommandLine.arguments.contains("--christmas"),
                 painting: Bool = CommandLine.arguments.contains("--vangogh"),
                 presenting drawables: [CAMetalDrawable]? = nil) -> MTLTexture {
         precondition(w > 0 && h > 0, "frame dimensions must be positive")
+        if let library {
+            let cb = queue.makeCommandBuffer()!
+            let direct = drawables?.count == 1
+            let out = library.encode(cb, t, w, h, into: direct ? drawables?.first?.texture : nil)
+            return finishFrame(cb, out, direct, drawables)
+        }
         let christmas = winterScene || painting
         let path = forest.path, land = forest.land
         let s = portrait ? walked(10) : walked(t)
@@ -1103,29 +1160,6 @@ final class GPU {
             body(e)
             e.endEncoding()
         }
-        func finishFrame() -> MTLTexture {
-            if let drawables {
-                if !drawables.isEmpty {
-                    if !direct {
-                        let blit = cb.makeBlitCommandEncoder()!
-                        for drawable in drawables { blit.copy(from: out, to: drawable.texture) }
-                        blit.endEncoding()
-                    }
-                    for drawable in drawables { cb.present(drawable) }
-                }
-                let available = slot.available
-                cb.addCompletedHandler { frame in
-                    if let e = frame.error { NSLog("christmas-forest: GPU frame failed: \(e)") }
-                    available.signal()
-                }
-                cb.commit()
-            } else { // Still exports and single-frame profiling need a finished image.
-                cb.commit()
-                cb.waitUntilCompleted()
-                if let e = cb.error { NSLog("christmas-forest: GPU frame failed: \(e)") }
-            }
-            return out
-        }
         if useAtlas && !atlas.marks.isEmpty {
             pass([(atlas.texture, nil)]) { e in
                 var local = u
@@ -1140,9 +1174,9 @@ final class GPU {
                 let pb = upload(6, atlas.clears + atlas.marks), tb = upload(7, atlas.objects)
                 e.setVertexBuffer(pb, offset: 0, index: 0); e.setVertexBuffer(tb, offset: 0, index: 1)
                 e.setFragmentBuffer(pb, offset: 0, index: 0); e.setFragmentBuffer(tb, offset: 0, index: 1)
-                e.setRenderPipelineState(opaqueBakePSO)
+                e.setRenderPipelineState(pipelines.opaqueBakePSO)
                 e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: atlas.clears.count)
-                e.setRenderPipelineState(christmas ? bakePSO : opaqueBakePSO)
+                e.setRenderPipelineState(christmas ? pipelines.bakePSO : pipelines.opaqueBakePSO)
                 e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: atlas.marks.count, baseInstance: atlas.clears.count)
             }
             mark("sprite cache")
@@ -1162,7 +1196,7 @@ final class GPU {
                     let sprite = prims[start].type == 17
                     var end = start + 1
                     while end < prims.count && (prims[end].type == 17) == sprite { end += 1 }
-                    e.setRenderPipelineState(sprite ? spritePSO : thingsPSO)
+                    e.setRenderPipelineState(sprite ? pipelines.spritePSO : pipelines.thingsPSO)
                     e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4,
                                      instanceCount: end - start, baseInstance: start)
                     start = end
@@ -1172,7 +1206,7 @@ final class GPU {
         }
         pass([(mt.mask, MTLClearColor(red: -1000, green: 0, blue: 0, alpha: 0))]) { e in
             guard !pathTris.isEmpty else { return }
-            e.setRenderPipelineState(pathPSO)
+            e.setRenderPipelineState(pipelines.pathPSO)
             e.setVertexBuffer(upload(2, pathTris), offset: 0, index: 0)
             e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: pathTris.count)
         }
@@ -1191,7 +1225,7 @@ final class GPU {
         }
         let grid = MTLSize(width: w, height: h, depth: 1), group = MTLSize(width: 16, height: 16, depth: 1)
         compute { c in
-            c.setComputePipelineState(groundK)
+            c.setComputePipelineState(pipelines.groundK)
             c.dispatchThreads(MTLSize(width: w, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
         }
         mark("ground")
@@ -1232,8 +1266,8 @@ final class GPU {
             if (field?.length ?? 0) < bytes { field = device.makeBuffer(length: bytes, options: .storageModePrivate) }
 
             func drawField(_ e: MTLRenderCommandEncoder, _ n: Int) {
-                e.setRenderPipelineState(brushPSO)
-                e.setFragmentTexture(bristleAtlas, index: 0)
+                e.setRenderPipelineState(pipelines.brushPSO)
+                e.setFragmentTexture(pipelines.bristleAtlas, index: 0)
                 e.setFragmentBuffer(mt.depth, offset: 0, index: 0)
                 e.setVertexBuffer(field, offset: 0, index: 0)
                 e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: n)
@@ -1241,7 +1275,7 @@ final class GPU {
             func landscape(_ c: MTLComputeCommandEncoder, _ grid: SIMD4<Float>, bakeSky: Bool) {
                 var input = u, grid = grid
                 input.baking = bakeSky ? 1 : 0
-                c.setComputePipelineState(landscapeK)
+                c.setComputePipelineState(pipelines.landscapeK)
                 c.setBuffer(mt.depth, offset: 0, index: 0)
                 c.setBuffer(mt.zz, offset: 0, index: 1)
                 c.setBytes(&input, length: MemoryLayout<GU>.size, index: 2)
@@ -1279,10 +1313,10 @@ final class GPU {
                 return tile
             }
             if trailPaint == nil {
-                trailPaint = groundPaint(trailK, trailGrid, trailMarks, 1536, MTLClearColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1))
+                trailPaint = groundPaint(pipelines.trailK, trailGrid, trailMarks, 1536, MTLClearColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1))
             }
             if u.banks.w > 0 && streamPaint == nil {
-                streamPaint = groundPaint(streamK, streamGrid, streamCount, 768, MTLClearColor(red: 0.18, green: 0.51, blue: 0.66, alpha: 1))
+                streamPaint = groundPaint(pipelines.streamK, streamGrid, streamCount, 768, MTLClearColor(red: 0.18, green: 0.51, blue: 0.66, alpha: 1))
             }
 
             // Rasterize the actual sky ribbons at a fixed subpixel phase.
@@ -1317,11 +1351,11 @@ final class GPU {
                     var viewport = u
                     viewport.w = Int32(plates[0].width); viewport.h = Int32(plates[0].height)
                     e.setVertexBytes(&viewport, length: MemoryLayout<GU>.size, index: 2)
-                    e.setRenderPipelineState(clearPSO)
+                    e.setRenderPipelineState(pipelines.clearPSO)
                     e.setVertexBuffer(upload(9,brush.clearTiles), offset: 0, index: 0)
                     e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: brush.clearTiles.count)
-                    e.setRenderPipelineState(platePSO)
-                    e.setFragmentTexture(bristleAtlas, index: 0)
+                    e.setRenderPipelineState(pipelines.platePSO)
+                    e.setFragmentTexture(pipelines.bristleAtlas, index: 0)
                     e.setVertexBuffer(upload(10,brush.paintTiles), offset: 0, index: 0)
                     e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: brush.paintTiles.count)
                 }
@@ -1329,7 +1363,7 @@ final class GPU {
             }
             pass([(mt.canvas, MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0))]) { e in
                 drawField(e, count)
-                e.setRenderPipelineState(trailPSO)
+                e.setRenderPipelineState(pipelines.trailPSO)
                 e.setFragmentTexture(trailPaint, index: 1)
                 e.setFragmentTexture(mt.mask, index: 2)
                 e.setFragmentBuffer(ptsBuf, offset: 0, index: 4)
@@ -1337,12 +1371,12 @@ final class GPU {
                 if u.banks.w > 0, u.eyeAlt > u.banks.x, let streamPaint {
                     // Resolve the channel against the terrain before drawing
                     // posts, skaters, wildlife and falling snow over the water.
-                    e.setRenderPipelineState(streamPSO)
+                    e.setRenderPipelineState(pipelines.streamPSO)
                     e.setFragmentTexture(streamPaint, index: 1)
                     e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
                 }
                 if !brush.marks.isEmpty {
-                    e.setRenderPipelineState(objectPSO)
+                    e.setRenderPipelineState(pipelines.objectPSO)
                     e.setFragmentTexture(plates[0], index: 3)
                     e.setFragmentTexture(plates[1], index: 4)
                     e.setVertexBuffer(upload(8, brush.marks), offset: 0, index: 0)
@@ -1356,16 +1390,16 @@ final class GPU {
                 c.setTexture(mt.canvas, index: 0)
                 c.setTexture(sky, index: 1)
                 c.setTexture(out, index: 3)
-                c.setComputePipelineState(linenK)
+                c.setComputePipelineState(pipelines.linenK)
                 c.dispatchThreads(grid, threadsPerThreadgroup: group)
             }
             mark("linen")
-            return finishFrame()
+            return finishFrame(cb, out, direct, drawables)
         }
         let winter = christmas && u.woodblock == 3
         func drawSnow(_ e: MTLRenderCommandEncoder) {
             guard !flakes.isEmpty else { return }
-            e.setRenderPipelineState(winter ? snowfallPSO : flakePSO)
+            e.setRenderPipelineState(winter ? pipelines.snowfallPSO : pipelines.flakePSO)
             var rounded: UInt32 = christmas ? 1 : 0
             e.setFragmentBytes(&rounded, length: MemoryLayout<UInt32>.size, index: 1)
             e.setVertexBuffer(upload(5, flakes), offset: 0, index: 0)
@@ -1380,7 +1414,7 @@ final class GPU {
         compute { c in
             c.setTexture(winter ? out : mt.final, index: 3)
             c.setTexture(mt.snowfall, index: 4)
-            c.setComputePipelineState(shadeK)
+            c.setComputePipelineState(pipelines.shadeK)
             c.dispatchThreads(grid, threadsPerThreadgroup: group)
         }
         mark("shade")
@@ -1391,19 +1425,19 @@ final class GPU {
             compute { c in
                 c.setTexture(mt.final, index: 0); c.setTexture(out, index: 3); c.setTexture(mt.things, index: 4)
                 if u.woodblock == 1 || u.woodblock == 2 {
-                    for k in [keysK, edgesK, inkK] { c.setComputePipelineState(k); c.dispatchThreads(grid, threadsPerThreadgroup: group) }
+                    for k in [pipelines.keysK, pipelines.edgesK, pipelines.inkK] { c.setComputePipelineState(k); c.dispatchThreads(grid, threadsPerThreadgroup: group) }
                 }
                 if u.woodblock == 2 || u.woodblock == 3 {
-                    c.setComputePipelineState(lineK)
+                    c.setComputePipelineState(pipelines.lineK)
                     c.dispatchThreads(grid, threadsPerThreadgroup: group)
                 } else {
-                    c.setComputePipelineState(squaresK)
+                    c.setComputePipelineState(pipelines.squaresK)
                     c.dispatchThreadgroups(MTLSize(width: (w + 15) / 16, height: (h + 15) / 16, depth: 1), threadsPerThreadgroup: group)
                 }
             }
             mark(woodblock ? "print+squares" : "squares")
         }
-        return finishFrame()
+        return finishFrame(cb, out, direct, drawables)
     }
 
     // Track fixed points on a clear patch of the path through most of
@@ -1571,6 +1605,12 @@ final class GPU {
     }
 }
 
+if CommandLine.arguments.contains("--library-selftest") {
+    LibraryFall.checkFlight()
+    LibraryFall.checkReaderMotion()
+    LibraryFall.checkTraffic()
+    exit(0)
+}
 if CommandLine.arguments.contains("--trail-selftest") {
     GPU().checkTrail()
     exit(0)
@@ -1603,25 +1643,39 @@ let paintedLook = !CommandLine.arguments.contains("--classic")
 func usage(_ code: Int32) -> Never {
     let text = """
     slop [--classic] [--fireside | --fireside-portrait]
+    slop --library | --library-cover
     slop [options] --frame FILE.png SECONDS HOUR WIDTHxHEIGHT
     slop [options] --raw WIDTH HEIGHT FPS FRAMES START_SECONDS HOUR|now
     A frame count of zero streams in real time. Raw output is BGRA.
-    Press K for snow, S for lights, Space to pause, Esc to quit.
+    In the forest, press K for snow or S for lights.
+    In --library, use the left and right arrows to bank or D to dive.
+    Press Space to pause or Esc to quit in any scene.
 
     """
     FileHandle.standardError.write(Data(text.utf8))
     exit(code)
 }
 if CommandLine.arguments.contains("--help") { usage(0) }
-if let i = CommandLine.arguments.firstIndex(of: "--frame") {
-    let a = Array(CommandLine.arguments.dropFirst(i+1))
+let options = Array(CommandLine.arguments.dropFirst())
+let flags = options.prefix { $0 != "--frame" && $0 != "--raw" }
+let scene: RenderMode
+switch Array(flags) {
+case ["--library"]: scene = .library
+case ["--library-cover"]: scene = .cover
+case _ where flags.allSatisfy({ ["--classic", "--fireside", "--fireside-portrait"].contains($0) }):
+    scene = .forest
+default: usage(2)
+}
+
+if let i = options.firstIndex(of: "--frame") {
+    let a = Array(options.dropFirst(i+1))
     guard a.count == 4, let t = Double(a[1]), t.isFinite, (0...2_000_000).contains(t),
           let hour = Int(a[2]), (0...23).contains(hour),
           let when = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) else { usage(2) }
     let size = a[3].split(separator: "x", omittingEmptySubsequences: false).compactMap { Int($0) }
     guard size.count == 2, size.allSatisfy({ (64...4096).contains($0) }),
           a[3] == "\(size[0])x\(size[1])", a[0].lowercased().hasSuffix(".png") else { usage(2) }
-    let forest = Forest(), gpu = GPU()
+    let forest = Forest(), gpu = GPU(scene: scene)
     let frame = gpu.render(forest, t, size[0], size[1], palette(when), christmas: true, painting: paintedLook)
     let url = URL(fileURLWithPath: a[0])
     guard let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { exit(1) }
@@ -1630,8 +1684,8 @@ if let i = CommandLine.arguments.firstIndex(of: "--frame") {
 }
 
 // BGRA output is just the renderer's color buffer. No screen capture or audio.
-if let n = CommandLine.arguments.firstIndex(of: "--raw") {
-    let args = Array(CommandLine.arguments.dropFirst(n + 1))
+if let n = options.firstIndex(of: "--raw") {
+    let args = Array(options.dropFirst(n + 1))
     guard args.count == 6, let w = Int(args[0]), let h = Int(args[1]), let rate = Int(args[2]),
           let count = Int(args[3]), let offset = Double(args[4]), offset.isFinite,
           (64...4096).contains(w), (64...4096).contains(h), (1...120).contains(rate),
@@ -1640,7 +1694,7 @@ if let n = CommandLine.arguments.firstIndex(of: "--raw") {
         FileHandle.standardError.write(Data("Usage --raw WIDTH HEIGHT FPS FRAMES START_SECONDS HOUR|now\n".utf8))
         exit(2)
     }
-    let gpu = GPU(), forest = Forest()
+    let gpu = GPU(scene: scene), forest = Forest()
     let bytes = w * h * 4
     let buffer = gpu.device.makeBuffer(length: bytes, options: .storageModeShared)!
     let data = Data(bytesNoCopy: buffer.contents(), count: bytes, deallocator: .none)
@@ -1671,9 +1725,6 @@ if let n = CommandLine.arguments.firstIndex(of: "--raw") {
     exit(0)
 }
 
-if CommandLine.arguments.dropFirst().contains(where: {
-    !["--classic", "--fireside", "--fireside-portrait"].contains($0)
-}) { usage(2) }
 let app = NSApplication.shared
 let controller = WalkWindow()
 app.delegate = controller
