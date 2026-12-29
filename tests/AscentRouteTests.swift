@@ -15,9 +15,12 @@ struct AscentRouteTests {
         var kinds = Set<AscentSection.Kind>()
         var lengths = Set<Int>(), branches = Set<Int>()
         var moves = Set<AscentSection.Crossing.Move>()
-        for seed in [UInt64(0),21,73,149,UInt64.max,1<<43] {
+        var longRuns = 0, movesChecked = 0
+        for seed in [UInt64(0),21,73,149,42,UInt64.max,1<<43] {
             let route = AscentRoute(seed)
             var lastEvent = -100
+            var repeated = 0
+            var lastMove: AscentSection.Crossing.Move?
             for id in -6...160 {
                 let s = AscentSection(route.seed,id)
                 kinds.insert(s.kind)
@@ -31,6 +34,7 @@ struct AscentRouteTests {
                 var clearUntil = 0
                 for c in s.crossings {
                     moves.insert(c.move)
+                    if s.kind == .fold { precondition(abs(s.path[c.center].up.y) >= 0.99) }
                     let takeoff = c.center-c.span, landing = c.center+c.span
                     precondition(takeoff > clearUntil && landing < s.count)
                     precondition(!s.gap(takeoff) && !s.gap(landing) && c.missing.allSatisfy(s.gap))
@@ -43,6 +47,16 @@ struct AscentRouteTests {
                         precondition(simd_dot(s.path[takeoff].forward,s.path[landing].forward) > 0.98)
                     }
                     clearUntil = landing+4
+                }
+                // A gate or ledge interrupts a sequence even when it falls
+                // between two crossings of the same kind.
+                for k in 0..<s.count {
+                    if k == s.hurdle && s.obstacle != .none { lastMove = nil }
+                    guard let c = s.crossings.first(where: { $0.center == k }) else { continue }
+                    repeated = c.move == lastMove ? repeated+1 : 1
+                    if repeated == 5 { longRuns += 1 }
+                    lastMove = c.move
+                    movesChecked += 1
                 }
                 precondition(s.path[0].p == .zero)
                 for end in [s.path[0],s.path[s.count]] {
@@ -81,6 +95,9 @@ struct AscentRouteTests {
                 precondition((4...5).contains(shutdown.count))
                 if shutdown.contains(id) {
                     precondition(s.quiet && s.kind == .factory && s.obstacle == .none)
+                    precondition(s.crossings.count == 2)
+                    precondition(s.crossings.filter { $0.move == .vault }.count <= 1)
+                    precondition(!s.crossings.contains { $0.move == .wall })
                 } else if id == shutdown.upperBound {
                     precondition(!s.quiet && (s.kind == .turntable || s.kind == .lift))
                 }
@@ -111,6 +128,8 @@ struct AscentRouteTests {
         }
         precondition(sightings.contains(.switchyard) && sightings.contains(.factory))
         precondition(moves.count == AscentSection.Crossing.Move.allCases.count)
+        precondition(longRuns*60 < movesChecked, "too many runs of five identical crossings")
+        print("\(longRuns) long runs across \(movesChecked) crossings")
         precondition(kinds.count == AscentSection.Kind.allCases.count && lengths.count > 24 && branches.count == 2)
         print("Ascent route connectivity, overpasses, folds and bounded random access passed")
     }

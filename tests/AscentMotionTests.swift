@@ -37,7 +37,6 @@ struct AscentMotionTests {
                     let k = run.base-section.start
                     if (6..<section.count-6).contains(k) { precondition(weather.rain == 0) }
                     precondition(weather.vent.w == 0 && weather.outage == 0 && weather.flash == 0)
-                    precondition(section.crossings.allSatisfy { $0.move == .leap })
                 }
                 if abs(run.relative) < 0.9 {
                     actions.insert(section.obstacle)

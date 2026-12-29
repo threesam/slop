@@ -231,13 +231,17 @@ struct AscentSection {
 
     private mutating func planCrossings(_ seed: AscentSeed) {
         // Leave the two dock joints, low gates and branching landings intact.
-        // A quiet hall has fewer gaps, with no rails or wall runs.
+        // A quiet hall keeps two crossings, at most one of them a low rail.
+        let quietRail = seed.draw(id,159) < 0.5 ? 1 : 3
         for slot in 0..<5 {
             if quiet && slot%2 == 0 { continue }
             let channel = 140+slot*3
             let fraction = Float(slot)/4
             let jitter = seed.draw(id,channel)-0.5
             let i = 10+Int((Float(count-20)*fraction + jitter*5).rounded())
+            // The rotation itself is the action. Keep the runner on the
+            // stairs through the steep part of a gravity reversal.
+            if kind == .fold && abs(path[i].up.y) < 0.99 { continue }
             if obstacle != .none && abs(i-hurdle) < 11 { continue }
             if kind == .turntable || kind == .lift || kind == .switchyard {
                 if abs(i-entry) < 5 || abs(i-exit) < 5 { continue }
@@ -250,7 +254,9 @@ struct AscentSection {
             let roll = seed.draw(id,channel+2)
             let straight = simd_dot(path[i-3].forward,path[i+3].forward) > 0.988
             let move: Crossing.Move
-            if quiet || path[i].up.y < 0.999 || !straight {
+            if quiet {
+                move = slot == quietRail && straight ? .vault : .leap
+            } else if path[i].up.y < 0.999 || !straight {
                 move = .leap
             } else if roll < 0.40 && kind != .switchyard {
                 move = .wall
