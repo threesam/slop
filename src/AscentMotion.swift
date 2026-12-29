@@ -77,7 +77,7 @@ struct AscentMotion {
         let id = seed.address(index)
         let local = index-seed.start(id)
         let missing = 6+Int(random(id,81)*10)
-        return local == missing && random(id,82) < 0.76
+        return local == missing && random(id,82) < 0.76 && !seed.shutdown(id).contains(id)
     }
 
     func planted(_ k: Int, _ side: Int) -> Vector {

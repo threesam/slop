@@ -18,6 +18,15 @@ struct AscentSeed {
         id*96 + (id == 0 ? 0 : Int(draw(id, 0)*17)-8)
     }
 
+    // Four or five empty halls give the city about two minutes to settle.
+    // The next section restarts the plant. Timing varies with both seed
+    // and running speed, and a seek need never replay the previous halls.
+    func shutdown(_ id: Int) -> Range<Int> {
+        let district = Int(floor(Double(id)/29))
+        let first = district*29 + 7 + Int(draw(district,123)*13)
+        return first..<(first+4+Int(draw(district,124)*2))
+    }
+
     func address(_ step: Int) -> Int {
         let guess = Int(floor(Double(step)/96))
         if step < start(guess) { return guess-1 }
@@ -57,6 +66,7 @@ struct AscentSection {
     let hurdle: Int
     let id, start, count: Int
     let kind: Kind
+    let quiet: Bool
     let sign, width, rise: Float
     let entry, exit: Int
     private(set) var path = [AscentPose]()
@@ -83,7 +93,15 @@ struct AscentSection {
                             .lift,.switchyard,.factory,.fold,.turntable,.shaft,.viaduct]
         let pick = Int(r(1)*Float(menu.count))
         let previous = Int(seed.draw(id-1,1)*Float(menu.count))
-        kind = menu[pick] == menu[previous] ? menu[(pick+1)%menu.count] : menu[pick]
+        let shutdown = seed.shutdown(id)
+        quiet = shutdown.contains(id)
+        if quiet {
+            kind = .factory
+        } else if id == shutdown.upperBound {
+            kind = r(12) < 0.5 ? .turntable : .lift
+        } else {
+            kind = menu[pick] == menu[previous] ? menu[(pick+1)%menu.count] : menu[pick]
+        }
         sign = r(2) < 0.5 ? -1 : 1
         width = 2.43 + r(3)*1.02
         rise = 0.218 + 0.056*r(4)
@@ -98,7 +116,7 @@ struct AscentSection {
             entry = 12+Int(7*r(5))
             exit = count-13-Int(6*r(6))
         }
-        if kind == .factory || kind == .viaduct {
+        if !quiet && (kind == .factory || kind == .viaduct) {
             hurdle = count/2 - 9 + Int(r(17)*18)
             obstacle = [Obstacle.duck,.slide,.ledge][Int(r(18)*3)]
         } else if kind == .lift && count-exit >= 19 {

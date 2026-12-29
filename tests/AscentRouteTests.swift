@@ -47,6 +47,13 @@ struct AscentRouteTests {
                         precondition(atEntry.rotation == 0 && inside.rotation == 0 && docked.rotation == 0)
                     }
                 }
+                let shutdown = route.seed.shutdown(id)
+                precondition((4...5).contains(shutdown.count))
+                if shutdown.contains(id) {
+                    precondition(s.quiet && s.kind == .factory && s.obstacle == .none)
+                } else if id == shutdown.upperBound {
+                    precondition(!s.quiet && (s.kind == .turntable || s.kind == .lift))
+                }
                 if s.kind == .fold {
                     precondition(s.path.contains { $0.up.y < -0.999 })
                 }

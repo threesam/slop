@@ -8,7 +8,7 @@ struct AscentMotionTests {
         var actions = Set<AscentSection.Obstacle>()
         var fastest: Double = 0
         var visited = Set<AscentSection.Kind>()
-        for (start, seed) in [(0.0,UInt64(21)), (86400,0), (1_999_500,UInt64.max)] {
+        for (start, seed) in [(0.0,UInt64(21)), (0,73), (86400,0), (1_999_500,UInt64.max)] {
             let route = AscentRoute(seed)
             var previous = AscentMotion(start,route)
             var lastView = previous.gaze
@@ -81,7 +81,7 @@ struct AscentMotionTests {
             }
         }
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 4.8)
-        precondition(jumps >= 20 && contacts > 30000 && inverted > 50)
+        precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
         precondition(visited.count == AscentSection.Kind.allCases.count)
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
     }

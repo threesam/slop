@@ -74,7 +74,8 @@ extension Ascent.Flight {
         let mid = (s.entry+s.exit)/2
         let p = parcel.origin+s.path[mid].p
         let key = s.id
-        if simd_length_squared(p) < 99*99 {
+        if s.kind == .factory { factory(parcel) }
+        if simd_length_squared(p) < 109*109 {
             machinery(parcel)
             obstruction(parcel)
             if s.kind == .viaduct { gantry(key,p) }
@@ -86,7 +87,7 @@ extension Ascent.Flight {
                 }
                 collar(key,parcel.origin+s.path[s.entry-6].p,s.rise/0.674)
             }
-            if motion.random(key,53) < 0.43 { flock(key,s.start+mid) }
+            if !s.quiet && s.kind != .factory && motion.random(key,53) < 0.43 { flock(key,s.start+mid) }
         }
         // Place the skyline outside the swept bounds, including the return
         // lanes of the switchbacks and the unselected side of a fork.
@@ -102,6 +103,7 @@ extension Ascent.Flight {
                 let roof = V(parcel.origin.x+x,base.y+motion.random(index,12)*29-6,base.z)
                 guard simd_length_squared(V(roof.x,0,roof.z)) < 82*82 else { continue }
                 tower(index,roof,4.6+5*motion.random(index,13),7.8)
+                if motion.random(index,32) < 0.36 { chimney(roof,index) }
                 let post = roof+up*2
                 cable(post,post+V(side == 0 ? -2:2,6,-18),2.6,0.045)
                 cable(post+east*0.41,post+V(side == 0 ? -2:2,6,-18),2.2,0.033)

@@ -105,7 +105,9 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     float3 amber = float3(1.,.38,.088);
     float3 glint = float3(.44,.54,.56);
     float shine = powr(saturate(dot(reflect(ray,n),l)),22.);
-    if (m==2.) {
+    if (m==8.) {
+        c = float3(1.15,1.42,1.51);
+    } else if (m==2.) {
         c = amber*3.7;
     } else if (m>=3. && m<=5.) {
         float rim = powr(edge,.59);
