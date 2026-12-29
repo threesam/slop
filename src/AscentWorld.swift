@@ -14,6 +14,10 @@ extension Ascent {
             stairs()
             runner()
             city()
+            let station = Int(floor(motion.step/17))
+            for i in (station-1)...(station+7) {
+                if i%7 == 2 { collar(i) }
+            }
             spray()
             flock()
         }
@@ -134,6 +138,8 @@ extension Ascent {
 
         func stairs() {
             for i in (motion.base-9)...(motion.base+127) {
+                let station = Int((Double(i)/17).rounded())
+                let inCollar = station%7 == 2 && abs(i-station*17) <= 6
                 let p = motion.point(Double(i))
                 let width = 3.26 + 0.53*Float(sin(Double(i)*0.184)) + 0.21*motion.random(i,2)
                 let variation = 0.65 + 0.42*motion.random(i,3)
@@ -157,13 +163,13 @@ extension Ascent {
                         bar(end,tip,0.087)
                         box(tip,Vector(0.074,0.089,0.074),2,0.62)
                     }
-                    if i%11 == 0 {
+                    if i%11 == 0 && !inCollar {
                         let depth = 4+motion.random(i,4)*12
                         bar(end-up*0.22,end-up*depth,0.19)
                         bar(end-up*3.7,p-Vector(0,1.22,2.1),0.14)
                     }
                 }
-                if i%13 == 5 {
+                if i%13 == 5 && !inCollar {
                     let side: Float = motion.random(i,5) > 0.5 ? -1 : 1
                     let root = p + east*(width*0.5*side)
                     let post = root + up*(1.6+3.9*motion.random(i,10))
@@ -186,7 +192,7 @@ extension Ascent {
                     let key = 2*i+j
                     let sign: Float = j == 0 ? -1 : 1
                     let open = (i+2) % 10 < 6
-                    let near = (open ? 14.6 : 5.2) + 6*motion.random(key,1)
+                    let near = (open ? 14.6 : i%7 == 2 ? 9.2 : 5.2) + 6*motion.random(key,1)
                     let tower = p + east*(sign*(near+3.8))
                     let w = 3.8+3.5*motion.random(key,5)
                     let top = tower + up*((open ? 9 : 30)*motion.random(key,11)-5)
@@ -263,6 +269,33 @@ extension Ascent {
                     let drop = shoe + velocity*t - up*(4.905*t*t)
                     if drop.y > shoe.y {
                         bar(drop,drop+(velocity-up*(9.81*t))*0.016,0.007,5,0.78)
+                    }
+                }
+            }
+        }
+
+        // Three counter-rotating collars surround the staircase. They leave
+        // a clear bore through the middle, even where the route curves.
+        func collar(_ i: Int) {
+            let center = motion.point(Double(i*17)) + up*0.92
+            let angle = motion.time * (0.29+0.21*Double(motion.random(i,22)))
+            let spin = Float(angle.truncatingRemainder(dividingBy: 2*Double.pi))
+            for j in 0...2 {
+                let radius: Float = j == 1 ? 4.6 : 5.7
+                let axis = center + (north + up*(motion.rise/motion.run)) * (Float(j-1)*1.72)
+                let count = 48
+                for n in 0..<count {
+                    let a = Float(n)*2*Float.pi/Float(count) + (j == 1 ? -spin : spin) + Float(j)
+                    let out = Vector(cos(a),sin(a),0)
+                    let tangent = Vector(sin(a),-cos(a),0)
+                    let p = axis+out*radius
+                    let tooth = n%4 == 0
+                    let depth: Float = tooth ? 1.36 : 0.78
+                    let size = Vector(radius*0.127,depth,1.12)
+                    box(p,size,7,0.85,x:tangent,y:out)
+                    if tooth {
+                        box(p-north*0.58,Vector(0.26,1.1,0.09),6,x:tangent,y:out)
+                        box(p-out*0.63-north*0.53,Vector(0.41,0.15,0.16),2,x:tangent,y:out)
                     }
                 }
             }
