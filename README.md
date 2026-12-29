@@ -121,13 +121,14 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 
 ## Ascent
 
-![A courier runs up rain-soaked stairs through rotating iron rings](docs/ascent.jpg)
+![The runner’s view up rain-soaked stairs through rotating iron rings](docs/ascent.jpg)
 
-Follow a courier up a broken staircase in a rainstorm. The camera stays low behind the runner as the route bends between counterweights and a giant aperture sweeps a beam through the clouds. The climb runs on its own. The runner plants a boot on each tread and jumps the gaps.
+Run up a broken staircase in a rainstorm. The climb runs on its own. In first person, you look into the turns and glance down before jumping a gap. Use `--ascent-chase` to follow the courier from behind. Set the same seed to compare the two views on the same route.
 
 ```sh
-./build/slop --ascent
-PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 5.62 12 1600x900
+PIXEL_SEED=21 ./build/slop --ascent
+PIXEL_SEED=21 ./build/slop --ascent-chase
+PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 6.17 12 1600x900
 ```
 
 The seed sets the route, cloud cover and missing treads. The storm has its own light, independent of the forest clock. Use **Space** to pause and **Esc** to quit.

@@ -73,6 +73,35 @@ struct AscentMotion {
     var pelvis: Vector { Vector(-cos(beat)*0.042, 0.768-0.034*cos(beat*2)+lift,0) }
     var hip: Vector { Vector(0.103,0,0.048*sin(beat)) }
 
+    struct Gaze {
+        let eye, forward, right: Vector
+    }
+
+    var gaze: Gaze {
+        // Look a little over a second ahead on the continuous route. Aiming
+        // at individual treads would make the horizon jump on every step.
+        let ahead = point(step+6)
+        let heading = simd_normalize(Vector(ahead.x,0,ahead.z))
+        let vertical = Vector(0,1,0)
+        let across = simd_cross(vertical,heading)
+        let stride = beat
+        let jump = lift/0.215
+        let eye = heading*(0.42+0.07*jump) - across*(0.022*cos(stride))
+            + vertical*(1.46 - 0.016*cos(2*stride) + 0.13*jump)
+
+        // Check the landing on approach, then lift the gaze for takeoff.
+        var dip: Float = 0
+        for i in (base+1)...(base+8) where gap(i) {
+            let f = sin(Float.pi*Float(Double(i)-step)/8)
+            dip = 0.057*f*f
+        }
+        let pitch = 0.185 + 0.014*Float(sin(0.81*time)) - dip
+        let forward = heading*cos(pitch) + vertical*sin(pitch)
+        let roll = 0.008*cos(stride) + 0.013*heading.x
+        let right = across*cos(roll) + simd_cross(forward,across)*sin(roll)
+        return Gaze(eye: eye, forward: forward, right: right)
+    }
+
     // Resolve the knee in a slightly outward plane between the planted
     // ankle and hip. Each leg consists of two equal 46 cm segments.
     func leg(_ side: Int) -> (root: Vector, knee: Vector, foot: Vector, pitch: Float) {

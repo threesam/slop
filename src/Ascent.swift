@@ -14,13 +14,15 @@ final class Ascent {
         var center, x, y, z, surface: Row
     }
     let seed: UInt64
+    private let firstPerson: Bool
     private let geometry, sky, finish: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let samples: Int
     private var color, depth, output, msaa: MTLTexture?
 
-    init(_ device: MTLDevice, seed: UInt64) {
+    init(_ device: MTLDevice, seed: UInt64, firstPerson: Bool) {
         self.seed = seed
+        self.firstPerson = firstPerson
         let count = device.supportsTextureSampleCount(4) ? 4 : 1
         samples = count
         let lib = try! device.makeLibrary(source: ascentShaderSource, options: nil)
@@ -64,7 +66,7 @@ final class Ascent {
         }
         if target == nil && output == nil { output = texture(.bgra8Unorm, sample: true) }
         let destination = target ?? output!
-        let world = Flight(time, seed)
+        let world = Flight(time, seed, firstPerson: firstPerson)
         var view = world.camera(Float(w) / Float(h))
         view.size = Row(Float(w),Float(h),0,0)
         let pass = MTLRenderPassDescriptor()

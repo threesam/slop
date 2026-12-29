@@ -4,15 +4,17 @@ import simd
 extension Ascent {
     final class Flight {
         let motion: AscentMotion
+        let gaze: AscentMotion.Gaze?
         let east = Vector(1,0,0), up = Vector(0,1,0), north = Vector(0,0,1)
         var blocks = [Solid](), rounded = [Solid]()
 
-        init(_ t: Double, _ seed: UInt64) {
+        init(_ t: Double, _ seed: UInt64, firstPerson: Bool) {
             motion = AscentMotion(t, seed)
+            gaze = firstPerson ? motion.gaze : nil
             blocks.reserveCapacity(2400)
             rounded.reserveCapacity(72)
             stairs()
-            runner()
+            if let gaze { arms(gaze) } else { runner() }
             city()
             let station = Int(floor(motion.step/17))
             for i in (station-1)...(station+7) {
@@ -23,7 +25,7 @@ extension Ascent {
             flock()
         }
 
-        func camera(_ aspect: Float) -> View {
+        private func chase() -> AscentMotion.Gaze {
             let yaw = Float(sin(motion.time*0.51 + motion.phase)), sway = Float(sin(motion.time*0.81))
             let eye = Vector(1.16*yaw + 0.20*sway,
                              0.52 + 0.16*sway + Float(cos(motion.step*2*Double.pi)) * 0.013 + motion.lift*0.32,
@@ -31,12 +33,17 @@ extension Ascent {
             let look = Vector(Float(motion.bend(motion.step+4)-motion.bend(motion.step))*0.28, 1.70 + 0.12*sway, 0)
             let forward = simd_normalize(look-eye)
             let right = simd_normalize(simd_cross(up + east*(0.026*yaw), forward))
-            let lens: Float = 1.74 * min(1, sqrt(aspect*1.3))
+            return AscentMotion.Gaze(eye: eye, forward: forward, right: right)
+        }
+
+        func camera(_ aspect: Float) -> View {
+            let view = gaze ?? chase()
+            let lens: Float = (gaze == nil ? 1.74 : 1.47) * min(1, sqrt(aspect*1.3))
             let light = Vector(0.139*Float(cos(0.125*motion.time + motion.phase)), 0.575 + 0.03*Float(cos(motion.time*0.27)), 1)
             let sun = simd_normalize(light)
-            return View(eye: Row(eye,Float(motion.time.truncatingRemainder(dividingBy: 4096))),
-                        right: Row(right,lens/aspect), up: Row(simd_cross(forward,right),lens),
-                        forward: Row(forward,Float(motion.phase)), light: Row(sun,Float(sin(motion.time*0.17))), size: .zero)
+            return View(eye: Row(view.eye,Float(motion.time.truncatingRemainder(dividingBy: 4096))),
+                        right: Row(view.right,lens/aspect), up: Row(simd_cross(view.forward,view.right),lens),
+                        forward: Row(view.forward,Float(motion.phase)), light: Row(sun,Float(sin(motion.time*0.17))), size: .zero)
         }
 
         // The fourth components hold the material, taper, shape and variation.
@@ -67,6 +74,45 @@ extension Ascent {
             rounded.append(Solid(center: Row((a+b)*0.5,material), x: Row(x*radius,end/radius),
                                  y: Row(v*0.5,1), z: Row(z*(radius*flat),tone),
                                  surface: Row(radius,length*0.5,radius*flat,0)))
+        }
+
+        // Only the sleeves and gloves cross the eye line. Swing from the
+        // shoulders, letting the hands separate for balance over a gap.
+        private func arms(_ gaze: AscentMotion.Gaze) {
+            let right = simd_normalize(simd_cross(up,gaze.forward))
+            let forward = simd_cross(right,up)
+            let jump = motion.lift/0.215
+            for side: Float in [-1,1] {
+                let out = right*side
+                let cycle = side*cos(motion.beat+0.79)
+                let swing = cycle*(1.26-0.26*cycle*cycle)
+                let shoulder = gaze.eye + out*0.20 - up*0.21 - forward*0.15
+                let upper = out*(0.092+0.22*jump) - up*(0.24-0.085*swing*swing)
+                    + forward*(0.32*swing-0.052)
+                let elbow = shoulder + simd_normalize(upper)*0.34
+                let forearm = simd_normalize(forward*0.38 + up*(0.13+0.23*swing) - out*0.052)
+                let wrist = elbow + forearm*0.30
+                cloth(shoulder,elbow,0.105,0.078,4)
+                cloth(elbow,wrist-forearm*0.021,0.076,0.055,4)
+                cloth(wrist-forearm*0.025,wrist,0.052,0.045,3,2)
+                cloth(wrist,wrist+forearm*0.012,0.045,0.044,4)
+
+                let thumbSide = simd_normalize(simd_cross(forearm,right))
+                let palm = simd_cross(forearm,thumbSide)*side
+                cloth(wrist+forearm*0.015,wrist+forearm*0.056,0.038,0.039,3,2.2)
+                for finger in 0..<4 {
+                    let base = wrist + thumbSide*(0.031-0.020*Float(finger))
+                    let tip = base + forearm*(finger == 3 ? 0.072 : 0.086)
+                    let knuckle = tip - palm*0.021
+                    cloth(base+forearm*0.041-palm*0.020,knuckle,0.015,0.013,3,2.6)
+                    cloth(knuckle,tip+palm*0.021,0.013,0.012,3,2)
+                }
+                let thumb = wrist + thumbSide*0.029 + forearm*0.030
+                let joint = thumb + forearm*0.030 + palm*0.016
+                cloth(thumb,joint,0.021,0.018,3,2.6)
+                let tip = joint + palm*0.019 + forearm*0.019 - thumbSide*0.012
+                cloth(joint,tip,0.018,0.014,3,2.2)
+            }
         }
 
         func runner() {
