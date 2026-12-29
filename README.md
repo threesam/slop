@@ -127,7 +127,7 @@ Start on mossy steps under pines. Follow the hillside past houses, a strip mall 
 
 [AscentScenery.swift](src/AscentScenery.swift) divides each side of the road into lots by distance. One side can already have storefronts while the other still has porches and pines. Each climb changes the spacing, building shapes and which side develops first. Open trusses lead into the factory, then the walls give way to windows and the roof breaks up overhead.
 
-Above the last roof, the rain clears and the runner takes long, low-gravity bounds over the curve of Earth. The Eye is a station at the end of the orbital stairs. Its iris opens around the runway. Dive headfirst from the far edge, bring the hands together over the curve of Earth, then open out to ride the glow of re-entry through two layers of cloud. The runner flares over the trees, lands in a clearing and rolls straight into the next climb.
+Above the last roof, the rain clears. The split amber lights of the patrol reappear on the [orbital lock](src/AscentLaunch.swift). Its doors open, the collars turn blue and loose bolts lift from the deck. The runner takes long, low-gravity bounds over the curve of Earth. The Eye is a station at the end of the orbital stairs. Its iris opens around the runway. Dive headfirst from the far edge, bring the hands together over the curve of Earth, then open out to ride the glow of re-entry through two layers of cloud. The runner flares over the trees, lands in a clearing and rolls straight into the next climb.
 
 Each circuit takes about five minutes. The districts stay in order while the terrain, obstacles and weather change. [AscentJourney.swift](src/AscentJourney.swift) compresses the distance back to Earth to fit the run. It uses a short push off the lip, acceleration to a steady dive and a five-second landing flare. [AscentOrbit.swift](src/AscentOrbit.swift) positions the station and the next forest relative to the same flight.
 
@@ -172,6 +172,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 73 | 184.63 | A rooftop flight turning into place |
 | 149 | 204.84 | A spiral around a freight lift |
 | 4 | 206.50 | The inverted return |
+| 17543 | 211.55–219.58 | Slide toward the orbital lock and launch into low gravity |
 | 21 | 228 | Orbital stairs and a solar array |
 | 21 | 243 | The Eye ahead of the runway |
 | 21 | 249 | Running through the open iris |

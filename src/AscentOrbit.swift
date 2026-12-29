@@ -5,6 +5,7 @@ extension Ascent.Flight {
     func station(_ parcel: Parcel) {
         let s = parcel.section
         let eye = s.zone == .eye
+        if !eye { airlock(parcel) }
         let lip = parcel.origin+s.displacement
         if eye && simd_length_squared(lip) < 112*112 { iris(lip,s) }
         for i in 0..<s.count where !s.gap(i) {

@@ -28,7 +28,13 @@ extension Ascent.Flight {
                 let end = p-tread.right*s.sign*3.4
                 bar(p,end,0.38,7)
                 bar(p,end-up*3.3,0.21)
-                bar(end-up*40,end+up*40,0.12)
+                // Outside the helix a stay can still cross its tangent
+                // approach or exit several floors away. Stop it short.
+                let entry = parcel.origin+s.path[s.entry].p
+                let exit = parcel.origin+s.path[s.exit].p
+                let bottom = abs(end.x-entry.x) < 2.3 ? entry.y+3.8:end.y-40
+                let top = abs(end.x-exit.x) < 2.3 ? exit.y-1.8:end.y+40
+                if bottom < top { bar(V(end.x,bottom,end.z),V(end.x,top,end.z),0.12) }
             }
         case .fold:
             let arc = (s.length-10)/2

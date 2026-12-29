@@ -339,7 +339,11 @@ struct AscentMotion {
     var gaze: Gaze {
         let view = runningGaze
         if let hunt, hunt.look > 0 { return hunt.glance(view) }
-        if let traverse { return traverse.gaze(view) }
+        if let traverse {
+            let gate = AscentSection.slot(road.current.id) == 10
+                ? blend((30-Float(Double(road.current.end)-step))/10) : 0
+            return traverse.gaze(view,gate:gate)
+        }
         return dive?.gaze(view) ?? transfer?.gaze(view) ?? roll?.camera(view) ?? view
     }
 

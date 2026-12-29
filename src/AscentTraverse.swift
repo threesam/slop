@@ -87,7 +87,7 @@ struct AscentTraverse {
         return (shoulder+axis*(0.5*d)+pole*bend,shoulder+axis*d)
     }
 
-    func gaze(_ base: AscentMotion.Gaze) -> AscentMotion.Gaze {
+    func gaze(_ base: AscentMotion.Gaze, gate: Float) -> AscentMotion.Gaze {
         let eye, aim: V
         let yaw, pitch, bank: Float
         if path.shelf {
@@ -99,7 +99,7 @@ struct AscentTraverse {
         } else {
             eye = V(hips.x-side*0.048,0.758+0.014*sway,0.041)
             yaw = side*(0.044-0.072*sway)
-            pitch = -0.29-atan(path.slope(age+0.7))
+            pitch = -0.29-atan(path.slope(age+0.7))+gate*0.225
             bank = side*(0.123+0.089*sway)
         }
         let axis = AscentSection.heading(yaw)

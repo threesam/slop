@@ -180,6 +180,23 @@ struct AscentClearanceTests {
         }
         print("Ascent over-the-shoulder look and chase orbit clear in both views")
 
+        // The open bore must clear the last turn, including an inverted
+        // return or a downhill slide before entering the lock.
+        for seed: UInt64 in [4,21,73,149,17543] {
+            let route = AscentRoute(seed)
+            let gate = route.seed.start(11)
+            let at = AscentMotion.seconds(at:gate,seed:route.seed)
+            for tick in Int(60*at)-270...Int(60*at)+120 {
+                for pov in [true,false] {
+                    let flight = Ascent.Flight(Double(tick)/60,route,firstPerson:pov)
+                    let eye = xyz(flight.camera(1.6).eye)
+                    precondition(!flight.blocks.contains { obstructs(eye,$0) },
+                                 "orbital gate at \(tick) seed \(seed) pov \(pov)")
+                }
+            }
+        }
+        print("Ascent orbital threshold clear in both views")
+
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.
         var shoulders = Set<Float>(), contacts = 0
