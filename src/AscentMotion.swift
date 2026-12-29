@@ -208,7 +208,8 @@ struct AscentMotion {
             ? blend((distance+3.85)/3.02)*blend((2.45-distance)/3.00) : 0
         let ledge = road.current.obstacle == .ledge
             ? blend((relative+3.55)/2.24)*blend((1.62-relative)/2.57) : 0
-        let brace = 0.70*rail - 0.135*vault + 0.12*wall
+        // A lower deck already pulls the sightline down along the wall.
+        let brace = 0.70*rail - 0.135*vault + (crossing?.drop == true ? 0 : 0.12*wall)
         let spot = 0.22*air + brace + 0.09*load + 0.11*impact
         let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - spot + 0.17*slide - ledge*0.49
         let forward = heading*cos(pitch) + vertical*sin(pitch)

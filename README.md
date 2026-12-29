@@ -125,7 +125,7 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 
 Sprint up nearly five steps a second through a city of freight lifts, switchbacks, flooded viaducts and factories. At a fork the runner follows the lit branch automatically. Watch for the other branch crossing above or below. Sometimes the stairs curl overhead and carry you back upside down.
 
-The runner loads up before a jump and sinks into the landing. Watch the striped edges for gaps. Rail vaults and wall runs need straight approaches, so tight turns get precision jumps. During a shutdown the runner gets longer stretches of clear stairs.
+The runner loads up before a jump and sinks into the landing. Watch the striped edges for gaps. Rail vaults and wall runs need straight approaches, so tight turns get precision jumps. Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. During a shutdown the runner gets longer stretches of clear stairs.
 
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 

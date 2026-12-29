@@ -69,12 +69,16 @@ struct AscentSection {
         let center: Int
         let move: Move
         let side: Float
-        var span: Int { move == .wall ? 3 : 2 }
+        var drop = false
+        var span: Int { move == .wall || drop ? 3 : 2 }
+        var landing: Int { center+span }
         var missing: Range<Int> { (center-span+1)..<(center+span) }
         static let railHeight: Float = 0.76
         static let wallX: Float = 1.23
     }
     private(set) var crossings = [Crossing]()
+    static let runout = 6
+    var drop: Crossing? { crossings.first { $0.drop } }
     let obstacle: Obstacle
     let hurdle: Int
     let id, start, count: Int
@@ -227,6 +231,7 @@ struct AscentSection {
         bounds = xs.min()!...xs.max()!
         depth = zs.min()!...zs.max()!
         planCrossings(seed)
+        planDrop(seed)
     }
 
     private mutating func planCrossings(_ seed: AscentSeed) {
@@ -265,6 +270,39 @@ struct AscentSection {
             }
             crossings.append(Crossing(center:i,move:move,side:side))
         }
+    }
+
+    // Give one long crossing a lower landing and a level runout. Reserve
+    // the whole move, including the strides needed to stand and load again.
+    private mutating func planDrop(_ seed: AscentSeed) {
+        guard !quiet, kind != .fold, kind != .switchyard else { return }
+        let options = crossings.indices.filter { index in
+            let c = crossings[index]
+            let start = c.center-3, land = c.center+3, end = land+Self.runout
+            guard c.move != .vault, end < count else { return false }
+            if (kind == .turntable || kind == .lift) && start <= exit && end >= entry-1 { return false }
+            if obstacle != .none && (start-5...end+6).contains(hurdle) { return false }
+            if crossings.contains(where: { $0.center > c.center && $0.center-$0.span <= end+2 }) { return false }
+            return simd_dot(path[start].forward,path[land].forward) > 0.91 &&
+                   simd_dot(path[land].forward,path[end].forward) > 0.91
+        }
+        guard !options.isEmpty else { return }
+        let selected = options[Int(seed.draw(id,160)*Float(options.count))]
+        crossings[selected].drop = true
+        let c = crossings[selected]
+        let start = c.center-c.span, end = c.landing+Self.runout
+        let height = path[start].p.y
+        let fall = 0.32+0.24*seed.draw(id,161)
+        let offset = path[end].p.y-(height-fall)
+        // The missing steps are still sampled by the runner and camera.
+        // Curve their shared baseline through the gap and keep the grade
+        // beyond the pad, including the connection to the next section.
+        for i in (start+1)...c.landing {
+            let u = Float(i-start)/Float(c.span*2)
+            path[i].p.y = height + 1.6*u*(1-u) - fall*u
+        }
+        for i in (c.landing+1)...end { path[i].p.y = height-fall }
+        for i in (end+1)...count { path[i].p.y -= offset }
     }
 
     func gap(_ local: Int) -> Bool {
