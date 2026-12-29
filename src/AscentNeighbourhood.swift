@@ -116,7 +116,7 @@ extension Ascent.Flight {
             // each jump. Lots are terraced out from the rising sidewalk.
             let passage = s.passage?.steps.overlaps((i-10)..<(next+7)) == true
             let ledge = s.passage?.shelf == true && s.passage?.steps.overlaps((i-2)..<(next+2)) == true
-            let turn = s.atCorner(i,next) || ledge
+            let turn = s.needsWideBay(i,next) || ledge
             let margin: Float = turn ? 5.65:0
             // Leave the first bank beyond a tall face recessed too.
             // Otherwise its uphill slab can extend over the lower grips.
@@ -170,7 +170,7 @@ extension Ascent.Flight {
                         let arm = top+right*(sign*1.34)+up*0.36
                         bar(top-up*0.16,arm,0.084)
                         box(arm,V(0.75,0.16,0.32),2,0.89)
-                        if i+spacing < s.count && !s.atCorner(i,i+spacing+4) {
+                        if i+spacing < s.count && !s.needsWideBay(i,i+spacing+4) {
                             let start = s.frontage(i+spacing).p, end = s.frontage(min(i+spacing+4,s.count)).p
                             let pole = simd_normalize(simd_cross(up,end-start))
                             let wire = parcel.origin+(start+end)*Float(0.5)+pole*(sign*2.42)
@@ -187,7 +187,7 @@ extension Ascent.Flight {
             let p = parcel.origin+pose.p
             if simd_length_squared(p) > 87*87 { continue }
             let out = pose.right*lot.side, key = lot.key
-            let turn = s.atCorner(lot.step-4,lot.step+4) ||
+            let turn = s.needsWideBay(lot.step-4,lot.step+4) ||
                 (s.passage?.shelf == true && s.passage?.steps.overlaps((lot.step-4)..<(lot.step+5)) == true)
             let position = p+out*(9.95+lot.setback+(turn ? 5.65:0))-up*0.32
             switch lot.use {

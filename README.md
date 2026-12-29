@@ -158,7 +158,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 17543 | 1.54 | A right kick turn between the pines |
 | 21 | 1.91 | A vault over timber |
 | 42 | 2.85–4.21 | A left shoulder roll off the wall |
-| 17543 | 4.25–6.59 | A hand-over-hand climb out of the ravine |
+| 17543 | 4.25–6.59 | The camera swings alongside her for the hand-over-hand climb out of the ravine |
 | 17543 | 7.84–11.13 | A run up the right wall and a left swing around a timber ledge |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
 | 17543 | 14.29–17.35 | A downhill slide through the trees |

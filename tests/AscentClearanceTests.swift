@@ -87,6 +87,12 @@ struct AscentClearanceTests {
                         guard let h = scene.motion.transfer else { continue }
                         let eye = xyz(scene.camera(1.6).eye)
                         precondition(!scene.blocks.contains { obstructs(eye,$0) },"blocked grip at \(tick)")
+                        if id == 0 && h.scaling && !pov && (0.30...0.69).contains(h.t) {
+                            let view = xyz(scene.camera(1.6).forward)
+                            let hip = scene.motion.road.frame.world(scene.motion.pelvis)
+                            precondition(abs(simd_dot(view,s.anchor(c).right)) > 0.94)
+                            precondition((2.4...3.2).contains(simd_dot(hip-eye,view)))
+                        }
                         let palms = scene.rounded.filter { $0.center.w == 23 && $0.surface.x == 0.042 }
                         precondition(palms.count == 2)
                         if h.lock(h.lead) == 1 && h.lock(-h.lead) < 1 { stagger += 1 }

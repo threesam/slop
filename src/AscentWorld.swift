@@ -103,6 +103,7 @@ extension Ascent {
                 position += (follow-position)*hold.weight
                 target += (center-target)*hold.weight
             }
+            trackClimb(&position,&target)
             if let dive = motion.dive {
                 let pitch = 0.24+0.99*(1-dive.entry)+0.30*dive.entry*dive.tip
                 let center = V(0,0.86,0)

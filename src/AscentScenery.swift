@@ -16,10 +16,15 @@ extension AscentSection {
         return AscentPose(p:a.p+d*t,forward:simd_normalize(AscentVector(d.x,0,d.z)),up:a.up)
     }
 
-    func atCorner(_ start: Int, _ end: Int) -> Bool {
+    func needsWideBay(_ start: Int, _ end: Int) -> Bool {
         if let c = corner, end >= c.start && start <= c.end { return true }
         if let c = cut, end >= c.start && start <= c.end { return true }
-        return false
+        // Reserve the flank for the whole sweep, including the approach.
+        // Keep the banks fixed even when switching views or seeking.
+        return crossings.contains { c in
+            (c.move == .climb || c.move == .mantle) &&
+                end >= c.center-c.span-4 && start <= c.landing+4
+        }
     }
 }
 
