@@ -5,13 +5,20 @@ import simd
 struct AscentRouteTests {
     static func main() {
         let y = AscentVector(0,1,0), z = AscentVector(0,0,1)
+        var sightings = Set<AscentSection.Kind>()
         var kinds = Set<AscentSection.Kind>()
         var lengths = Set<Int>(), branches = Set<Int>()
         for seed in [UInt64(0),21,73,149,UInt64.max,1<<43] {
             let route = AscentRoute(seed)
+            var lastEvent = -100
             for id in -6...160 {
                 let s = AscentSection(route.seed,id)
                 kinds.insert(s.kind)
+                if s.encounter {
+                    precondition(!s.quiet && id-lastEvent >= 3)
+                    sightings.insert(s.kind)
+                    lastEvent = id
+                }
                 lengths.insert(s.count)
                 precondition(s.path.count == s.count+1 && s.count >= 80)
                 precondition(s.path[0].p == .zero)
@@ -79,6 +86,7 @@ struct AscentRouteTests {
                 precondition(simd_length(warm.sample(t).p) < 0.0001)
             }
         }
+        precondition(sightings.contains(.switchyard) && sightings.contains(.factory))
         precondition(kinds.count == AscentSection.Kind.allCases.count && lengths.count > 24 && branches.count == 2)
         print("Ascent route connectivity, overpasses, folds and bounded random access passed")
     }

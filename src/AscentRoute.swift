@@ -67,6 +67,7 @@ struct AscentSection {
     let id, start, count: Int
     let kind: Kind
     let quiet: Bool
+    let encounter: Bool
     let sign, width, rise: Float
     let entry, exit: Int
     private(set) var path = [AscentPose]()
@@ -102,6 +103,9 @@ struct AscentSection {
         } else {
             kind = menu[pick] == menu[previous] ? menu[(pick+1)%menu.count] : menu[pick]
         }
+        // Local minima space sightings apart without a fixed event period.
+        // A shuttered plant has no workers or moving machinery.
+        encounter = !quiet && [-2,-1,1,2].allSatisfy { r(111) < seed.draw(id+$0,111) }
         sign = r(2) < 0.5 ? -1 : 1
         width = 2.43 + r(3)*1.02
         rise = 0.218 + 0.056*r(4)

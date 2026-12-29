@@ -76,7 +76,7 @@ struct AscentMotion {
     func gap(_ index: Int) -> Bool {
         let id = seed.address(index)
         let local = index-seed.start(id)
-        let missing = 6+Int(random(id,81)*10)
+        let missing = 5+Int(random(id,81)*7)
         return local == missing && random(id,82) < 0.76 && !seed.shutdown(id).contains(id)
     }
 

@@ -78,6 +78,10 @@ extension Ascent.Flight {
         if simd_length_squared(p) < 109*109 {
             machinery(parcel)
             obstruction(parcel)
+            if s.encounter {
+                if s.kind == .switchyard { courier(parcel) }
+                if s.kind == .factory { evacuation(parcel) }
+            }
             if !s.quiet && (s.kind == .factory || s.kind == .viaduct) {
                 let tap = s.path[s.entry+7]
                 let p = parcel.origin+tap.p+tap.right*(s.sign*2.13)
