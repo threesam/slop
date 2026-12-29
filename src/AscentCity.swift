@@ -7,13 +7,15 @@ extension Ascent.Flight {
 
     func stairs(_ parcel: Parcel) {
         let s = parcel.section
+        for crossing in s.crossings { crossingStructure(crossing, parcel) }
         for k in 0..<s.count {
             let p = parcel.origin + s.path[k].p
             guard simd_length_squared(p) < 85*85 else { continue }
             let index = s.start+k
             let fork = !s.bypass.isEmpty && k > s.entry && k < s.exit
             let joined = fork && abs(s.path[k].p.x-s.bypass[k].p.x) < 2.55 && abs(s.path[k].p.y-s.bypass[k].p.y) < 1
-            if motion.gap(index) {
+            if s.gap(k) {
+                if fork { slab(s.bypass,k,index,parcel.origin,2.68,false) }
                 for j in 0...6 {
                     let a = p + V((motion.random(index,j)-0.5)*s.width,-1.1-motion.random(index,j+1)*2,0)
                     bar(a,a+V(0,-2*motion.random(index,j+4),-0.27),0.045)
@@ -39,6 +41,55 @@ extension Ascent.Flight {
                     bar(a-up*0.25,a-up*33,0.26,7)
                     bar(a-up*4,p-up*0.34,0.12)
                 }
+            }
+        }
+    }
+
+    private func crossingStructure(_ crossing: AscentSection.Crossing, _ parcel: Parcel) {
+        let s = parcel.section
+        let middle = s.path[crossing.center]
+        let p = parcel.origin + middle.p
+        guard simd_length_squared(p) < 64*64 else { return }
+        let x = middle.right, y = middle.up, z = middle.forward
+        for end in [-1,1] {
+            let step = s.path[crossing.center+end*crossing.span]
+            let edge = parcel.origin+step.p-step.forward*(Float(end)*0.30)
+            for i in -2...2 {
+                let strip = edge+step.right*(Float(i)*0.39)+step.up*0.006
+                box(strip,V(0.28,0.013,0.061),2,0.56,x:step.right,y:step.up,z:step.forward)
+            }
+        }
+        switch crossing.move {
+        case .leap: break
+        case .vault:
+            let rail = p+y*AscentSection.Crossing.railHeight
+            let half = s.width*0.43
+            box(rail-y*0.066,V(half*2+0.2,0.132,0.19),6,x:x,y:y,z:z)
+            box(rail-y*0.032-z*0.101,V(1.39,0.045,0.016),2,0.68,x:x,y:y,z:z)
+            for side: Float in [-1,1] {
+                let cap = rail+x*(half*side)
+                bar(cap-y*1.66,cap-y*0.075,0.14,7)
+                box(cap-y*0.13,V(0.24,0.25,0.25),7,x:x,y:y,z:z)
+                for end in [-1,1] {
+                    let tread = s.path[crossing.center+end*crossing.span]
+                    let pin = parcel.origin+tread.p+tread.right*(half*side)-tread.up*0.21
+                    bar(cap-y*1.58,pin,0.12,6)
+                }
+            }
+        case .wall:
+            // The inner face and the planted boot use the same plane.
+            let out = x*crossing.side
+            let face = p+out*AscentSection.Crossing.wallX
+            box(face+out*0.135-y*1.3,V(0.27,8.2,4.65),7,x:x,y:y,z:z)
+            for j in -2...2 {
+                let seam = face+z*(Float(j)*0.905)
+                let h = Float(j)*s.rise*1.18
+                box(seam-out*0.008+y*h,V(0.016,3.7,0.874),6,0.80,x:x,y:y,z:z)
+                for k: Float in [0.02,1.58] {
+                    let start = seam-out*0.026+y*(k+h)
+                    bar(start-z*0.44-y*0.13,start+z*0.44+y*0.13,0.035,2,0.58)
+                }
+                bar(seam+out*0.27-y*4,seam+out*0.27+y*3,0.26,7)
             }
         }
     }

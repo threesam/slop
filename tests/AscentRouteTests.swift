@@ -8,6 +8,7 @@ struct AscentRouteTests {
         var sightings = Set<AscentSection.Kind>()
         var kinds = Set<AscentSection.Kind>()
         var lengths = Set<Int>(), branches = Set<Int>()
+        var moves = Set<AscentSection.Crossing.Move>()
         for seed in [UInt64(0),21,73,149,UInt64.max,1<<43] {
             let route = AscentRoute(seed)
             var lastEvent = -100
@@ -21,6 +22,22 @@ struct AscentRouteTests {
                 }
                 lengths.insert(s.count)
                 precondition(s.path.count == s.count+1 && s.count >= 80)
+                var clearUntil = 0
+                for c in s.crossings {
+                    moves.insert(c.move)
+                    let takeoff = c.center-c.span, landing = c.center+c.span
+                    precondition(takeoff > clearUntil && landing < s.count)
+                    precondition(!s.gap(takeoff) && !s.gap(landing) && c.missing.allSatisfy(s.gap))
+                    if s.obstacle != .none { precondition(abs(c.center-s.hurdle) >= 11) }
+                    if s.kind == .turntable || s.kind == .lift || s.kind == .switchyard {
+                        precondition(abs(c.center-s.entry) >= 5 && abs(c.center-s.exit) >= 5)
+                    }
+                    if c.move != .leap {
+                        precondition(s.path[c.center].up.y > 0.998)
+                        precondition(simd_dot(s.path[takeoff].forward,s.path[landing].forward) > 0.98)
+                    }
+                    clearUntil = landing+4
+                }
                 precondition(s.path[0].p == .zero)
                 for end in [s.path[0],s.path[s.count]] {
                     precondition(simd_distance(end.up,y) < 1e-5 && simd_distance(end.forward,z) < 1e-5)
@@ -87,6 +104,7 @@ struct AscentRouteTests {
             }
         }
         precondition(sightings.contains(.switchyard) && sightings.contains(.factory))
+        precondition(moves.count == AscentSection.Crossing.Move.allCases.count)
         precondition(kinds.count == AscentSection.Kind.allCases.count && lengths.count > 24 && branches.count == 2)
         print("Ascent route connectivity, overpasses, folds and bounded random access passed")
     }

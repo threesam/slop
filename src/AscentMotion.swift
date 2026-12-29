@@ -12,6 +12,8 @@ struct AscentMotion {
     let sprint: Float
     let seed: AscentSeed
     let road: AscentWindow
+    let crossing: AscentSection.Crossing?
+    let distance: Float
 
     init(_ seconds: Double, _ route: AscentRoute) {
         time = seconds
@@ -31,6 +33,10 @@ struct AscentMotion {
         step = t*4.1 + 0.28*sin(0.94*t) + 0.6*sin(0.21*t+phase) + 7.0*effort*burst
         base = Int(floor(step))
         road = route.window(step)
+        let section = road.current
+        let local = step-Double(section.start)
+        crossing = section.crossings.first { abs(local-Double($0.center)) < Double($0.span+3) }
+        distance = Float(local-Double(crossing?.center ?? 0))
     }
 
     var relative: Float { Float(step-Double(road.current.start+road.current.hurdle)) }
@@ -67,14 +73,43 @@ struct AscentMotion {
         return blend((relative+18)/9)*blend((16-relative)/8)
     }
 
-    var lift: Float {
-        var height: Float = 0
-        let nearest = Int(step.rounded())
-        for i in (nearest-1)...(nearest+1) where gap(i) {
-            let t = Float(step-Double(i))+0.045
-            height = max(0,0.215-0.38*t*t)
-        }
-        return height
+    // Both cameras share this jump arc. Push off after the last foot plant,
+    // then compress on the landing before resuming a normal stride.
+    var side: Float { crossing?.side ?? 0 }
+    var air: Float {
+        guard let crossing else { return 0 }
+        let u = distance/(Float(crossing.span)-0.20)
+        return max(0,1-u*u)
+    }
+    var wall: Float { crossing?.move == .wall ? air : 0 }
+    var vault: Float { crossing?.move == .vault ? air : 0 }
+    var lift: Float { 0.55*air + 0.08*vault - 0.12*wall }
+    var load: Float {
+        guard let crossing else { return 0 }
+        let t = distance+Float(crossing.span)
+        return blend((t+2.2)/1.6)*blend((0.25-t)/0.85)
+    }
+    var impact: Float {
+        guard let crossing else { return 0 }
+        let t = distance-Float(crossing.span)
+        return blend((t+0.31)/0.81)*blend((2.38-t)/1.88)
+    }
+    var lateral: Float { side*(0.75*wall-0.22*vault) }
+
+    // The planted palm is fixed to the rail even as the runner passes it.
+    var plant: Float {
+        guard crossing?.move == .vault else { return 0 }
+        return blend((distance+3.10)/2.17)*blend((0.94-distance)/1.43)
+    }
+
+    func crossingPoint(_ offset: Vector) -> Vector {
+        guard let crossing else { return .zero }
+        let pose = road.contact(road.current.start+crossing.center)
+        return road.frame.local(pose.p + pose.world(offset))
+    }
+
+    var palm: Vector {
+        crossingPoint(Vector(0.20*side,AscentSection.Crossing.railHeight+0.056,-0.04))
     }
 
     func random(_ index: Int, _ channel: Int) -> Float { seed.draw(index,channel) }
@@ -84,10 +119,9 @@ struct AscentMotion {
     func point(_ s: Double) -> Vector { road.frame.local(road.sample(s).p) }
 
     func gap(_ index: Int) -> Bool {
-        let id = seed.address(index)
-        let local = index-seed.start(id)
-        let missing = 5+Int(random(id,81)*7)
-        return local == missing && random(id,82) < 0.76 && !seed.shutdown(id).contains(id)
+        let s = road.current
+        // No crossing approaches a parcel seam.
+        return s.gap(index-s.start)
     }
 
     func planted(_ k: Int, _ side: Int) -> Vector {
@@ -117,6 +151,22 @@ struct AscentMotion {
         let landing = road.frame.local(road.contact(k+2).up)
         let tilt = normal + (landing-normal)*ease
         let pitch = atan2(tilt.z,tilt.y) + swing*(0.32 + 0.27*cos(s*Float.pi))
+        if let crossing, air > 0 {
+            let sign: Float = side == 0 ? -1 : 1
+            let lead = sign*crossing.side
+            let fold = blend((Float(crossing.span)-0.19-abs(distance))/0.79)
+            // Scissor the legs over the gap. Sweep both soles to the free
+            // side of the rail. On the wall the outside boot takes the load.
+            let sweep = -crossing.side*0.29*vault
+            let tuck = Vector(sign*0.12+sweep,-0.47+0.27*vault,0.22*lead+0.12*vault)
+            var foot = pelvis+tuck
+            if crossing.move == .wall && lead > 0 {
+                let brace = blend((0.98-abs(distance))/0.68)
+                let shoe = Vector(crossing.side*(AscentSection.Crossing.wallX-0.064),0.63,0)
+                foot += (crossingPoint(shoe)-foot)*brace
+            }
+            p += (foot-p)*fold
+        }
         let slide = action(.slide)
         let skate = Vector(side == 0 ? -0.14:0.14,0.105,side == 0 ? 0.64:0.48)
         return (p+(skate-p)*slide,pitch+(0.03-pitch)*slide)
@@ -125,7 +175,8 @@ struct AscentMotion {
     var beat: Float { Float((step.truncatingRemainder(dividingBy: 2)-0.12)*Double.pi) }
     var pelvis: Vector {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
-        return Vector(-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip,0)
+        let weight = 0.13*load+0.19*impact
+        return Vector(lateral-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip-weight,0)
     }
     var hip: Vector { Vector(0.103,0,0.048*sin(beat)) }
 
@@ -141,23 +192,22 @@ struct AscentMotion {
         let vertical = Vector(0,1,0)
         let across = simd_cross(vertical,heading)
         let stride = beat
-        let jump = lift/0.215
         let slide = action(.slide), duck = action(.duck)
         let dipHeight = 0.48*duck + 0.84*slide + 0.30*action(.ledge) + 0.14*reach
-        let height = 1.46 - 0.016*cos(2*stride) + 0.13*jump + climb - dipHeight
-        let eye = heading*(0.42+0.07*jump-0.21*slide-0.23*reach) - across*(0.022*cos(stride))
-            + vertical*height
+        let crouch = 0.18*load + 0.24*impact + 0.37*vault + 0.24*plant
+        let height = 1.46 - 0.016*cos(2*stride) + lift + climb - dipHeight - crouch
+        let lean = 0.42+0.08*air-0.21*slide-0.23*reach+0.09*load-0.32*plant-0.13*wall
+        let eye = heading*lean - across*(0.022*cos(stride))
+            + Vector(lateral-0.09*side*wall,height,0)
 
-        // Check the landing on approach, then lift the gaze for takeoff.
-        var dip: Float = 0
-        for i in (base+1)...(base+8) where gap(i) {
-            let f = sin(Float.pi*Float(Double(i)-step)/8)
-            dip = 0.057*f*f
-        }
+        // Sight the landing and let the horizon bank away from the wall.
         let grade = atan2(ahead.y,simd_length(Vector(ahead.x,0,ahead.z)))
-        let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - dip + 0.17*slide - reach*0.49
+        let brace = 0.65*plant - 0.055*vault + 0.12*wall
+        let spot = 0.22*air + brace + 0.09*load + 0.11*impact
+        let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - spot + 0.17*slide - reach*0.49
         let forward = heading*cos(pitch) + vertical*sin(pitch)
-        let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048
+        let bank = side*(0.36*wall - 0.27*vault + 0.06*air - 0.07*impact)
+        let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048 + bank
         let right = across*cos(roll) + simd_cross(forward,across)*sin(roll)
         return Gaze(eye: eye, forward: forward, right: right)
     }

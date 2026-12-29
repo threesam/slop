@@ -5,6 +5,8 @@ import simd
 struct AscentMotionTests {
     static func main() {
         var jumps = 0, contacts = 0, inverted = 0
+        var moves = Set<AscentSection.Crossing.Move>()
+        var braces = 0, landings = 0
         var actions = Set<AscentSection.Obstacle>()
         var pursuit: Float = 0
         var fastest: Double = 0
@@ -34,7 +36,7 @@ struct AscentMotionTests {
                     let k = run.base-section.start
                     if (6..<section.count-6).contains(k) { precondition(weather.rain == 0) }
                     precondition(weather.vent.w == 0 && weather.outage == 0 && weather.flash == 0)
-                    precondition(!run.gap(run.base))
+                    precondition(section.crossings.allSatisfy { $0.move == .leap })
                 }
                 if abs(run.relative) < 0.9 {
                     actions.insert(section.obstacle)
@@ -46,20 +48,43 @@ struct AscentMotionTests {
                     }
                 }
                 let view = run.gaze
-                precondition((0.60...1.62).contains(view.eye.y) && view.eye.z > 0)
+                let active = max(run.air,previous.air)
+                if let crossing = run.crossing {
+                    if abs(run.distance) < 0.025 {
+                        moves.insert(crossing.move)
+                        precondition(run.lift > 0.4 && run.gap(run.base))
+                        if crossing.move == .wall {
+                            let foot = run.leg(run.side < 0 ? 0 : 1).foot
+                            let support = run.crossingPoint(AscentVector(run.side*1.166,0.63,0))
+                            precondition(simd_distance(foot,support) < 0.0001)
+                            precondition(abs(view.right.y) > 0.32)
+                            braces += 1
+                        }
+                    }
+                    if run.impact > 0.99 {
+                        precondition(view.eye.y < 1.26 && !run.gap(run.base))
+                        landings += 1
+                    }
+                }
+                precondition((0.60...(1.62+run.lift)).contains(view.eye.y) && view.eye.z > 0)
                 precondition(abs(simd_length(view.forward)-1) < 0.0001)
                 precondition(abs(simd_length(view.right)-1) < 0.0001)
                 precondition(abs(simd_dot(view.right,view.forward)) < 0.0001)
                 let world = run.road.frame.world(view.forward)
                 let before = previous.road.frame.world(lastView.forward)
-                precondition(simd_distance(world,before) < 0.018+0.021*run.action(.ledge), "abrupt gaze change")
-                precondition(simd_distance(view.eye,lastView.eye) < 0.026, "abrupt head movement")
+                precondition(simd_distance(world,before) < 0.018+0.021*run.action(.ledge)+0.021*active+0.024*max(run.plant,previous.plant), "abrupt gaze change")
+                precondition(simd_distance(view.eye,lastView.eye) < 0.038, "abrupt head movement at \(run.step)")
                 let target = run.point(run.step+4) - view.eye
                 let depth = simd_dot(target,view.forward)
                 let vertical = simd_cross(view.forward,view.right)
                 let slope = simd_dot(target,vertical) / depth
-                precondition(depth > 1.55 && (-0.65...(0.12+0.47*run.reach)).contains(slope), "lost next flight")
-                precondition(abs(simd_dot(target,view.right)/depth) < 0.20)
+                precondition(depth > 1.55 && (-0.65...(0.12+0.47*run.reach+0.70*run.plant)).contains(slope), "lost next flight")
+                precondition(abs(simd_dot(target,view.right)/depth) < 0.20+0.44*run.air, "off center \(run.step)")
+                if run.plant > 0.99 && run.distance < -0.73 {
+                    let hand = run.palm-view.eye
+                    let z = simd_dot(hand,view.forward)
+                    precondition(z > 0 && abs(simd_dot(hand,vertical)) < 0.72*z, "missed palm \(run.step)")
+                }
                 if run.reach > 0.99 && run.relative < -1.11 {
                     let grip = run.grip(1)-view.eye
                     let relative = simd_dot(grip,vertical)/simd_dot(grip,view.forward)
@@ -99,6 +124,8 @@ struct AscentMotionTests {
         precondition(pursuit == 1 && rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 5.76)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
+        precondition(moves.count == 3 && braces > 10 && landings > 100)
+        print("\(jumps) jumps, \(contacts) boot plants, \(braces) wall brace samples")
         precondition(visited.count == AscentSection.Kind.allCases.count)
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
     }

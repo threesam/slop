@@ -125,6 +125,8 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 
 Sprint up nearly five steps a second through a city of freight lifts, switchbacks, flooded viaducts and factories. At a fork the runner follows the lit branch automatically. Watch for the other branch crossing above or below. Sometimes the stairs curl overhead and carry you back upside down.
 
+The runner loads up before a jump and sinks into the landing. Watch the striped edges for gaps. Rail vaults and wall runs need straight approaches, so tight turns get precision jumps. During a shutdown the runner gets longer stretches of clear stairs.
+
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 
 ```sh
@@ -137,6 +139,9 @@ The city runs on elapsed time, independent of the forest clock. To find a partic
 
 | Seed | Seconds | What to look for |
 | --- | ---: | --- |
+| 21 | 1.91 | A one-handed vault over a signal rail |
+| 21 | 5.78 | A leap across a broken switchback |
+| 21 | 15.63 | A wall run above the missing stairs |
 | 73 | 4.92 | A flight turning into place between the drive wheels |
 | 73 | 29.62 | Both hands catching a high ledge |
 | 73 | 48.67 | The inverted return |

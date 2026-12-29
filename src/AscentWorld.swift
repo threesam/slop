@@ -55,7 +55,7 @@ extension Ascent {
             let view = AscentMotion.Gaze(eye: frame.world(relative.eye),
                                          forward: frame.world(relative.forward),
                                          right: frame.world(relative.right))
-            let angle: Float = gaze == nil ? 1.74 : 1.47-0.069*motion.sprint-0.08*motion.pursuit
+            let angle: Float = gaze == nil ? 1.74 : 1.43-0.069*motion.sprint-0.08*motion.pursuit-0.15*motion.air
             let lens = angle*min(1,sqrt(aspect*1.3))
             let light = Vector(0.139*Float(cos(0.125*motion.time + motion.phase)), 0.575 + 0.03*Float(cos(motion.time*0.27)), 1)
             let sun = simd_normalize(light)
@@ -95,17 +95,45 @@ extension Ascent {
                                  surface: Row(radius,length*0.5,radius*flat,0)))
         }
 
-        // Only the sleeves and gloves cross the eye line. Swing from the
-        // shoulders, letting the hands separate for balance over a gap.
+        // Sweep the free arm across the jump. Catch the rail with one hand
+        // or skim the steel wall as the outside boot pushes away.
+        private func traverse(_ side: Float, _ shoulder: Vector, _ elbow: inout Vector,
+                              _ hand: inout Vector) {
+            let jump = motion.air
+            guard jump > 0 || motion.plant > 0 else { return }
+            let leading = side == motion.side
+            let balance = V(side*0.22,leading ? -0.07 : -0.23,leading ? 0.56 : 0.40)
+            hand += (shoulder+balance-hand)*jump
+            if leading {
+                hand += (motion.palm-hand)*motion.plant
+                if motion.wall > 0 {
+                    let offset = V(side*(AscentSection.Crossing.wallX-0.082),1.69,0.99)
+                    let target = motion.crossingPoint(offset) + north*(motion.distance*0.755)
+                    hand += (target-hand)*motion.wall
+                }
+            }
+            let axis = simd_normalize(hand-shoulder)
+            // A glove can only reach its target after the shoulder catches up.
+            let arm = axis*min(0.66,simd_distance(hand,shoulder))
+            hand = shoulder+arm
+            let bend = V(side*0.53,-0.72,-0.56)
+            let pole = simd_normalize(bend-axis*simd_dot(axis,bend))
+            let depth = sqrt(max(0,0.32*0.32-simd_length_squared(arm)*0.25))
+            let brace = shoulder + arm*0.5 + pole*depth
+            elbow += (brace-elbow)*max(jump,motion.plant)
+        }
+
         private func arms(_ gaze: AscentMotion.Gaze) {
             let right = simd_normalize(simd_cross(up,gaze.forward))
             let forward = simd_cross(right,up)
-            let jump = motion.lift/0.215
+            let jump = motion.air
             for side: Float in [-1,1] {
                 let out = right*side
                 let cycle = side*cos(motion.beat+0.79)
                 let swing = cycle*(1.26-0.26*cycle*cycle)
-                let shoulder = gaze.eye + out*Float(0.20) - up*Float(0.21) - forward*Float(0.15)
+                let reach = motion.plant + motion.wall*0.45
+                let shoulder = gaze.eye + out*Float(0.20) - up*(0.21+0.12*motion.plant)
+                    - forward*(0.15-0.21*reach)
                 let upper = out*(0.092+0.22*jump) - up*(0.24-0.085*swing*swing)
                     + forward*(0.32*swing-0.052)
                 var elbow = shoulder + simd_normalize(upper)*0.34
@@ -122,19 +150,24 @@ extension Ascent {
                     elbow += (brace-elbow)*motion.reach
                     wrist += (target-wrist)*motion.reach
                 }
+                traverse(side,shoulder,&elbow,&wrist)
+                let contact = side == motion.side ? max(motion.plant,motion.wall) : 0
                 forearm = simd_normalize(wrist-elbow)
-                forearm = simd_normalize(forearm+(forward-forearm)*motion.reach)
+                forearm = simd_normalize(forearm+(forward-forearm)*max(motion.reach,contact))
                 cloth(shoulder,elbow,0.105,0.078,4)
                 cloth(elbow,wrist-forearm*0.021,0.076,0.055,4)
                 cloth(wrist-forearm*0.025,wrist,0.052,0.045,3,2)
                 cloth(wrist,wrist+forearm*0.012,0.045,0.044,4)
 
-                let thumbSide = simd_normalize(simd_cross(forearm,right))
+                let closed = simd_cross(forearm,right)
+                let open = right*side
+                let thumbSide = simd_normalize(closed+(open-closed)*motion.plant*contact)
                 let palm = simd_cross(forearm,thumbSide)*side
                 cloth(wrist+forearm*0.015,wrist+forearm*0.056,0.038,0.039,3,2.2)
                 for finger in 0..<4 {
                     let base = wrist + thumbSide*(0.031-0.020*Float(finger))
-                    let tip = base + forearm*(finger == 3 ? 0.072 : 0.086)
+                    let spread = thumbSide*(0.016*(1.5-Float(finger))*contact)
+                    let tip = base + forearm*((finger == 3 ? 0.072 : 0.086)+0.043*contact) + spread
                     let knuckle = tip - palm*0.021
                     cloth(base+forearm*0.041-palm*0.020,knuckle,0.015,0.013,3,2.6)
                     cloth(knuckle,tip+palm*0.021,0.013,0.012,3,2)
@@ -149,9 +182,9 @@ extension Ascent {
 
         func runner() {
             let beat = motion.beat, gait = sin(beat), twist = cos(beat)
-            let jump = motion.lift/0.215, pelvis = motion.pelvis
+            let jump = motion.air, pelvis = motion.pelvis
             let duck = motion.action(.duck), skid = motion.action(.slide)
-            let lean = duck+motion.action(.ledge)
+            let lean = duck+motion.action(.ledge)+motion.plant
             let height = 0.48-0.09*jump-0.24*lean-0.17*skid
             let neck = pelvis + Vector(0.045*twist,height,0.28+jump*0.12+0.19*lean-0.61*skid)
             let back = neck - pelvis
@@ -183,6 +216,7 @@ extension Ascent {
                     hand += (target-hand)*motion.reach
                     elbow += (brace-elbow)*motion.reach
                 }
+                traverse(sign,arm,&elbow,&hand)
                 cloth(arm,elbow,0.106,0.08,4,0.79)
                 cloth(elbow,hand,0.083,0.058,4,0.93)
                 cloth(arm+(elbow-arm)*0.35,arm+(elbow-arm)*0.45,0.099,0.098,5)

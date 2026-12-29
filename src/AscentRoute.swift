@@ -62,6 +62,19 @@ struct AscentSection {
     }
 
     enum Obstacle: CaseIterable { case none, duck, slide, ledge }
+    // Coordinates are local tread numbers. The launch and landing are
+    // intact steps. The intervening space belongs to the manoeuvre.
+    struct Crossing {
+        enum Move: CaseIterable { case leap, vault, wall }
+        let center: Int
+        let move: Move
+        let side: Float
+        var span: Int { move == .wall ? 3 : 2 }
+        var missing: Range<Int> { (center-span+1)..<(center+span) }
+        static let railHeight: Float = 0.76
+        static let wallX: Float = 1.23
+    }
+    private(set) var crossings = [Crossing]()
     let obstacle: Obstacle
     let hurdle: Int
     let id, start, count: Int
@@ -201,6 +214,43 @@ struct AscentSection {
         }
         let xs = (path+bypass).map { $0.p.x }
         bounds = xs.min()!...xs.max()!
+        planCrossings(seed)
+    }
+
+    private mutating func planCrossings(_ seed: AscentSeed) {
+        // Leave the two dock joints, low gates and branching landings intact.
+        // A quiet hall has fewer gaps, with no rails or wall runs.
+        for slot in 0..<5 {
+            if quiet && slot%2 == 0 { continue }
+            let channel = 140+slot*3
+            let fraction = Float(slot)/4
+            let jitter = seed.draw(id,channel)-0.5
+            let i = 10+Int((Float(count-20)*fraction + jitter*5).rounded())
+            if obstacle != .none && abs(i-hurdle) < 11 { continue }
+            if kind == .turntable || kind == .lift || kind == .switchyard {
+                if abs(i-entry) < 5 || abs(i-exit) < 5 { continue }
+            }
+            if kind == .switchyard && (entry..<exit).contains(i) {
+                // Keep the courier's route and its overhead crossover intact.
+                if ((i-3)...(i+3)).contains(where: { abs(path[$0].p.x-bypass[$0].p.x) < 3.5 }) { continue }
+            }
+            let side: Float = seed.draw(id,channel+1) < 0.5 ? -1 : 1
+            let roll = seed.draw(id,channel+2)
+            let straight = simd_dot(path[i-3].forward,path[i+3].forward) > 0.988
+            let move: Crossing.Move
+            if quiet || path[i].up.y < 0.999 || !straight {
+                move = .leap
+            } else if roll < 0.40 && kind != .switchyard {
+                move = .wall
+            } else {
+                move = roll < 0.83 ? .vault : .leap
+            }
+            crossings.append(Crossing(center:i,move:move,side:side))
+        }
+    }
+
+    func gap(_ local: Int) -> Bool {
+        crossings.contains { $0.missing.contains(local) }
     }
 
     // Move the same contacts used by feet, camera and steelwork. The turntable
