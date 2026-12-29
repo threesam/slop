@@ -668,7 +668,7 @@ private struct ForestPipelines {
 }
 
 enum RenderMode {
-    case forest, library, cover, worlds, ascent, ascentChase
+    case forest, library, cover, worlds, ascent, ascentPOV
 
     var title: String {
         switch self {
@@ -677,7 +677,7 @@ enum RenderMode {
         case .cover: return "Library Fall • Cover"
         case .worlds: return "Three Worlds"
         case .ascent: return "Ascent"
-        case .ascentChase: return "Ascent • Chase"
+        case .ascentPOV: return "Ascent • First Person"
         }
     }
 }
@@ -747,8 +747,8 @@ final class GPU {
             let source = "#define SEED \(seed)UL\n" + stairShaderSource
             let lib = try! device.makeLibrary(source: source, options: nil)
             alternate = .worlds(StairWorld(device, lib, themed: true))
-        case .ascent, .ascentChase:
-            alternate = .ascent(Ascent(device, seed: seed, firstPerson: scene == .ascent))
+        case .ascent, .ascentPOV:
+            alternate = .ascent(Ascent(device, seed: seed, firstPerson: scene == .ascentPOV))
         }
     }
 
@@ -1728,7 +1728,7 @@ func usage(_ code: Int32) -> Never {
     let text = """
     slop [--classic] [--fireside | --fireside-portrait] [--schedule FILE]
     slop --check-schedule FILE
-    slop --library | --library-cover | --worlds | --ascent | --ascent-chase
+    slop --library | --library-cover | --worlds | --ascent | --ascent-chase | --ascent-pov
     slop [options] --frame FILE.png SECONDS HOUR WIDTHxHEIGHT
     slop [options] --raw WIDTH HEIGHT FPS FRAMES START_SECONDS HOUR|now
     HOUR can also be HH:mm or HH:mm:ss. Put --schedule before --frame or --raw.
@@ -1776,8 +1776,8 @@ if let i = flags.firstIndex(of: "--schedule") {
 let scene: RenderMode
 switch flags {
 case ["--worlds"]: scene = .worlds
-case ["--ascent"]: scene = .ascent
-case ["--ascent-chase"]: scene = .ascentChase
+case ["--ascent"], ["--ascent-chase"]: scene = .ascent
+case ["--ascent-pov"]: scene = .ascentPOV
 case ["--library"]: scene = .library
 case ["--library-cover"]: scene = .cover
 case _ where flags.allSatisfy({ ["--classic", "--fireside", "--fireside-portrait"].contains($0) }):

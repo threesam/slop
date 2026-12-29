@@ -63,10 +63,13 @@ dd if="$tmp/ascent.bgra" of="$tmp/next" bs=$((320 * 180 * 4)) skip=1 2>/dev/null
 ./build/slop --ascent --raw 320 180 60 1 5.25 12 > "$tmp/replay"
 cmp "$tmp/first" "$tmp/replay"
 ./build/slop --ascent-chase --raw 320 180 60 1 5.25 12 > "$tmp/chase"
-test "$(wc -c < "$tmp/chase")" -eq $((320 * 180 * 4))
+cmp "$tmp/first" "$tmp/chase"
+./build/slop --ascent-pov --raw 320 180 60 1 5.25 12 > "$tmp/pov"
+test "$(wc -c < "$tmp/pov")" -eq $((320 * 180 * 4))
 if cmp -s "$tmp/first" "$tmp/next" ||
    cmp -s "$tmp/first" "$tmp/other-route" ||
-   cmp -s "$tmp/first" "$tmp/chase" ||
+   cmp -s "$tmp/first" "$tmp/pov" ||
+   ./build/slop --ascent --ascent-pov --frame "$tmp/bad.png" 0 12 320x180 2>/dev/null ||
    ./build/slop --ascent --ascent-chase --frame "$tmp/bad.png" 0 12 320x180 2>/dev/null ||
    ./build/slop --ascent --worlds --frame "$tmp/bad.png" 0 12 320x180 2>/dev/null; then
   echo "Ascent motion, viewpoint or scene selection failed" >&2
@@ -79,7 +82,7 @@ tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
 PIXEL_SEED=4 ./build/slop --ascent --raw 320 180 60 1 206.5 12 > "$tmp/cold"
 cmp "$tmp/cold" "$tmp/joined"
 # Rejoin during a roll, a corner handoff, a swing, a mixed street, re-entry and the next landing.
-for view in --ascent --ascent-chase; do
+for view in --ascent --ascent-pov; do
   printf '0 0\n600 0\n798 0\n2040 0\n3330 0\n16080 0\n17550 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/lap"
   # Driven frames include a line with their absolute index before the pixels.
   while read -r index seconds; do

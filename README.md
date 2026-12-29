@@ -131,7 +131,7 @@ Above the last roof, the rain clears. The split amber lights of the patrol reapp
 
 Each circuit takes about five minutes. The districts stay in order while the terrain, obstacles and weather change. [AscentJourney.swift](src/AscentJourney.swift) compresses the distance back to Earth to fit the run. It uses a short push off the lip, acceleration to a steady dive and a five-second landing flare. [AscentOrbit.swift](src/AscentOrbit.swift) positions the station and the next forest relative to the same flight.
 
-Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. The runner plants a hand, rolls over one shoulder and comes up running. The first-person camera follows the full turn. Use `--ascent-chase` to keep the camera upright during the roll.
+Ascent follows her in third person through the entire run, including the dive and return to the forest. Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. She plants a hand, rolls over one shoulder and comes up running. The camera stays upright through the roll. Use `--ascent-pov` to see the full rotation through her eyes. The original `--ascent-chase` flag still selects third person.
 
 The route also reserves space for a bar swing, a cat leap onto a ledge or a 3.18 m wall climb. The runner jumps to the first hold, walks the boots up the face and reaches hand over hand before pressing out on top. In a linked pair the runner has six to eight strides to recover. The bend and the next hold determine which arm leads, so a right-handed catch can lead straight into another one. [AscentTransfer.swift](src/AscentTransfer.swift) shares grip positions with the scenery and both cameras. [AscentHands.swift](src/AscentHands.swift) sets wrist rotation, thumb opposition and the bend at each finger joint.
 
@@ -147,7 +147,7 @@ Launch without a seed for a fresh route. Keep the seed and elapsed time to revis
 
 ```sh
 ./build/slop --ascent
-PIXEL_SEED=21 ./build/slop --ascent-chase
+PIXEL_SEED=21 ./build/slop --ascent-pov
 PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 18.17 12 1600x900
 ```
 

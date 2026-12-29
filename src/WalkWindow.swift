@@ -65,7 +65,7 @@ final class WalkWindow: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 case "s": self.gpu.flicker.hit(self.now)
                 default: return event
                 }
-            case .cover, .worlds, .ascent, .ascentChase: return event
+            case .cover, .worlds, .ascent, .ascentPOV: return event
             }
             return nil
         }
