@@ -10,6 +10,7 @@ struct AscentMotionTests {
         var actions = Set<AscentSection.Obstacle>()
         var pursuit: Float = 0
         var fastest: Double = 0
+        var peak: Float = 0
         var rain: Float = 0, steam: Float = 0, outage: Float = 0, flash: Float = 0
         var visited = Set<AscentSection.Kind>()
         for (start, seed) in [(0.0,UInt64(21)), (0,73), (86400,0), (1_999_500,UInt64.max)] {
@@ -48,7 +49,6 @@ struct AscentMotionTests {
                     }
                 }
                 let view = run.gaze
-                let active = max(run.air,previous.air)
                 if let crossing = run.crossing {
                     if abs(run.distance) < 0.025 {
                         moves.insert(crossing.move)
@@ -72,13 +72,15 @@ struct AscentMotionTests {
                 precondition(abs(simd_dot(view.right,view.forward)) < 0.0001)
                 let world = run.road.frame.world(view.forward)
                 let before = previous.road.frame.world(lastView.forward)
-                precondition(simd_distance(world,before) < 0.018+0.021*run.action(.ledge)+0.021*active+0.024*max(run.plant,previous.plant), "abrupt gaze change")
+                let turn = simd_distance(world,before)*144*180/Float.pi
+                peak = max(peak,turn)
+                precondition(turn < 190, "abrupt gaze change")
                 precondition(simd_distance(view.eye,lastView.eye) < 0.038, "abrupt head movement at \(run.step)")
                 let target = run.point(run.step+4) - view.eye
                 let depth = simd_dot(target,view.forward)
                 let vertical = simd_cross(view.forward,view.right)
                 let slope = simd_dot(target,vertical) / depth
-                precondition(depth > 1.55 && (-0.65...(0.12+0.47*run.reach+0.70*run.plant)).contains(slope), "lost next flight")
+                precondition(depth > 1.55 && (-0.65...0.68).contains(slope), "lost next flight")
                 precondition(abs(simd_dot(target,view.right)/depth) < 0.20+0.44*run.air, "off center \(run.step)")
                 if run.plant > 0.99 && run.distance < -0.73 {
                     let hand = run.palm-view.eye
@@ -126,6 +128,7 @@ struct AscentMotionTests {
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
         precondition(moves.count == 3 && braces > 10 && landings > 100)
         print("\(jumps) jumps, \(contacts) boot plants, \(braces) wall brace samples")
+        print("Fastest gaze change \(peak) degrees/s")
         precondition(visited.count == AscentSection.Kind.allCases.count)
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
     }

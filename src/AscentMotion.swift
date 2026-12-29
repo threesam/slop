@@ -185,7 +185,7 @@ struct AscentMotion {
     }
 
     var gaze: Gaze {
-        // Look a little over a second ahead on the continuous route. Aiming
+        // Look several strides ahead on the continuous route. Aiming
         // at individual treads would make the horizon jump on every step.
         let ahead = point(step+4.5)
         let heading = simd_normalize(Vector(ahead.x,0,ahead.z))
@@ -202,9 +202,15 @@ struct AscentMotion {
 
         // Sight the landing and let the horizon bank away from the wall.
         let grade = atan2(ahead.y,simd_length(Vector(ahead.x,0,ahead.z)))
-        let brace = 0.65*plant - 0.055*vault + 0.12*wall
+        // Anticipate the hold and follow through after releasing it. The
+        // wrists snap into contact much faster than the head should turn.
+        let rail = crossing?.move == .vault
+            ? blend((distance+3.85)/3.02)*blend((2.45-distance)/3.00) : 0
+        let ledge = road.current.obstacle == .ledge
+            ? blend((relative+3.55)/2.24)*blend((1.62-relative)/2.57) : 0
+        let brace = 0.70*rail - 0.135*vault + 0.12*wall
         let spot = 0.22*air + brace + 0.09*load + 0.11*impact
-        let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - spot + 0.17*slide - reach*0.49
+        let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - spot + 0.17*slide - ledge*0.49
         let forward = heading*cos(pitch) + vertical*sin(pitch)
         let bank = side*(0.36*wall - 0.27*vault + 0.06*air - 0.07*impact)
         let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048 + bank
