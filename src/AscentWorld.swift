@@ -82,6 +82,16 @@ extension Ascent {
             let look = motion.point(motion.step+1.6)+up*(1.30-0.58*(motion.roll?.tuck ?? 0))
             var position = eye
             var target = look
+            if let cut = motion.road.current.cut, (-5...8).contains(motion.cutAge) {
+                // Carry the camera around the outside of the pivot. A
+                // six-stride chord would shorten to almost nothing here.
+                let mix = AscentCorner.ease((motion.cutAge+5)/4)*AscentCorner.ease((8-motion.cutAge)/4)
+                let behind = motion.road.sample(motion.step-1.72)
+                let travel = motion.road.frame.local(behind.forward)
+                let wide = simd_cross(up,travel)*(-cut.side*0.82)
+                position += (up*2.12-travel*3.83+wide-position)*mix
+                target += (up*1.03+north*0.43-look)*mix
+            }
             if let move = motion.traverse {
                 let flank = move.side*move.edge
                 let follow = V(flank*2.87,2.54+move.slope*2.55,-3.45+move.edge*1.4)
@@ -356,6 +366,16 @@ extension Ascent {
             cloth(foot,foot+(knee-foot)*0.33,0.074,0.084,3,0.74)
             var toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
             var down = -up
+            var banked = false
+            if let cut = motion.road.current.cut, sign == -cut.side, abs(motion.cutAge) < 1 {
+                let step = motion.road.current.path[cut.plant]
+                let face = motion.road.frame.local(step.world(cut.normal))
+                let forward = motion.road.frame.local(step.forward)
+                let weight = AscentCorner.ease((1-abs(motion.cutAge))/0.61)
+                down = simd_normalize(down-(face+down)*weight)
+                toe = simd_normalize(toe+(forward-toe)*weight)
+                banked = true
+            }
             if let move = motion.traverse, move.path.shelf {
                 toe = simd_normalize(toe+(V(move.side,0,0.17)-toe)*move.weight)
             }
@@ -370,7 +390,7 @@ extension Ascent {
             let sole = foot + down*0.024
             cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
             cloth(sole-toe*0.041+down*0.04,sole+toe*0.184+down*0.04,0.069,0.069,3,1.38,flat:0.38)
-            if let corner = motion.transfer?.corner, corner.plant(sign).weight > 0 {
+            if banked || (motion.transfer?.corner?.plant(sign).weight ?? 0) > 0 {
                 // Rotate both layers of the shoe around its long axis
                 // so the thin sole, not the toe box, meets the wall.
                 let across = simd_normalize(simd_cross(toe,down))
@@ -395,6 +415,7 @@ extension Ascent {
             let height = 0.48-0.09*jump-0.24*lean-0.17*skid
             let spine = Vector(0.045*twist,height,(0.28+jump*0.12+0.19*lean-0.61*skid)*(1-spread)+0.046*spread)
             var back = curl(spine,V(0,0.38,0.33))
+            back += V(0.19*motion.steer,-0.087*motion.push,0)
             back.x += 0.060*(motion.link?.lean ?? 0)
             if let hold = motion.transfer { back += (hold.chest-back)*hold.weight }
             if let move = motion.traverse { back += (move.spine-back)*move.weight }

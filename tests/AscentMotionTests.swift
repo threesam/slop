@@ -236,7 +236,11 @@ struct AscentMotionTests {
                                 precondition(h.weight > 0 && simd_distance(leg.root,leg.foot) < 0.92)
                             } else { precondition(run.lift > 0 && offset.y > 0.35) }
                         } else {
-                            let planted = SIMD3<Float>(side == 0 ? -0.115 : 0.115,0.092,-0.002)
+                            var planted = SIMD3<Float>(side == 0 ? -0.115 : 0.115,0.092,-0.002)
+                            if let cut = section.cut, k == section.start+cut.plant {
+                                planted = cut.shoe
+                                precondition(simd_distance(planted-cut.normal*0.092,cut.surface) < 0.0001)
+                            }
                             precondition(simd_distance(offset,planted) < 0.0001,"sliding foot")
                             contacts += 1
                         }

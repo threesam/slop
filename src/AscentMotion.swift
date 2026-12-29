@@ -78,6 +78,13 @@ struct AscentMotion {
 
     var relative: Float { Float(step-Double(road.current.start+road.current.hurdle)) }
 
+    var cutAge: Float {
+        guard let cut = road.current.cut else { return .infinity }
+        return Float(step-Double(road.current.start+cut.plant))
+    }
+    var push: Float { blend((cutAge+1.85)/1.85)*blend((2.4-cutAge)/2.4) }
+    var steer: Float { push*(road.current.cut?.side ?? 0) }
+
     // Geometry belongs to its parcel. Light and weather ease across each
     // boundary while both neighbourhoods are visible.
     func weight(_ zone: AscentSection.Zone) -> Float {
@@ -256,6 +263,9 @@ struct AscentMotion {
 
     func planted(_ k: Int, _ side: Int) -> Vector {
         let tread = road.contact(k)
+        if let turn = road.current.cut, k == road.current.start+turn.plant {
+            return road.frame.local(tread.p+tread.world(turn.shoe))
+        }
         let offset = Vector(side == 0 ? -0.115 : 0.115,0.092,-0.002)
         return road.frame.local(tread.p + tread.world(offset))
     }
@@ -321,6 +331,7 @@ struct AscentMotion {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
         let hips = Vector(lateral-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip-weight,0)
+            + Vector(0.05*steer,-0.152*push,0)
         if let traverse { return hips+(traverse.hips-hips)*traverse.weight }
         if let transfer { return hips+(transfer.hips-hips)*transfer.weight }
         return hips + (Vector(0,0.46,-0.15)-hips)*(roll?.tuck ?? 0)
@@ -357,7 +368,18 @@ struct AscentMotion {
             let exit = point(Double(road.current.start+p.end))
             ahead += (exit-ahead)*look
         }
-        let heading = simd_normalize(Vector(ahead.x,0,ahead.z))
+        var heading = simd_normalize(Vector(ahead.x,0,ahead.z))
+        var spotTurn: Float = 0
+        if let turn = road.current.cut, (-7...4).contains(cutAge) {
+            // Spot the exit before planting. Looking along the chord of
+            // a hairpin would whip the camera across its shortest span.
+            let entry = road.current.path[turn.start]
+            let yaw = turn.angle*blend((cutAge+5.14)/6.35)
+            let direction = road.frame.local(entry.world(AscentSection.heading(yaw)))
+            let aim = blend((cutAge+6)/3.1)*blend((1.6-cutAge)/2.8)
+            heading = simd_normalize(heading+(direction-heading)*aim)
+            spotTurn = blend((cutAge+5.6)/3.3)*blend((0.3-cutAge)/2.6)*abs(turn.angle)*0.5
+        }
         let vertical = Vector(0,1,0)
         let across = simd_cross(vertical,heading)
         let stride = beat
@@ -367,8 +389,8 @@ struct AscentMotion {
         let height = 1.46 - 0.016*cos(2*stride) + lift + climb - dipHeight - crouch
         let lean = 0.42+0.08*air-0.21*slide-0.23*reach+0.09*load-0.32*plant-0.13*wall
         let shift = link?.lean ?? 0
-        let eye = heading*lean - across*(0.022*cos(stride)-0.066*shift)
-            + Vector(lateral-0.09*side*wall,height,0)
+        let eye = heading*(lean-0.24*spotTurn) - across*(0.022*cos(stride)-0.066*shift)
+            + Vector(lateral-0.09*side*wall+0.136*steer,height-0.23*push,0)
 
         // Sight the landing and let the horizon bank away from the wall.
         let grade = atan2(ahead.y,simd_length(Vector(ahead.x,0,ahead.z)))
@@ -382,9 +404,9 @@ struct AscentMotion {
         let brace = 0.70*rail - 0.135*vault + (crossing?.drop == true ? 0 : 0.12*wall)
         let spot = 0.22*air + brace + 0.09*load + 0.11*impact
         let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - spot + 0.17*slide - ledge*0.49
-        let aim = pitch + 0.039*(link?.prepare ?? 0) - 0.036*(link?.settle ?? 0)
+        let aim = pitch + 0.039*(link?.prepare ?? 0) - 0.036*(link?.settle ?? 0) - 0.22*spotTurn
         let forward = heading*cos(aim) + vertical*sin(aim)
-        let bank = side*(0.36*wall - 0.27*vault + 0.06*air - 0.07*impact)
+        let bank = side*(0.36*wall - 0.27*vault + 0.06*air - 0.07*impact)-0.26*steer
         let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048 + bank - 0.054*shift
         let right = across*cos(roll) + simd_cross(forward,across)*sin(roll)
         return Gaze(eye: eye, forward: forward, right: right)

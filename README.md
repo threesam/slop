@@ -139,6 +139,8 @@ Where the route has room to turn, the runner can take three steps along a wall a
 
 The pace changes with the footing. On a chute the runner sits back, skims downhill on their heels and brakes into the next stairs. At an exposed shaft the runner turns sideways, feels along the wall and pauses to look down. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) uses the distance travelled to place each shoe, so both feet can stop without pausing the world clock.
 
+On an open flight she can also plant the outside shoe on a bank and cut across the old line. [AscentCut.swift](src/AscentCut.swift) turns the actual stairs by a continuous choice of angles, from about 38° to 129° either way. The camera takes a wider line to keep her feet in view.
+
 On clear stretches the runner can glance back at a pack of flying machines. The split amber lens under the ledge belongs to the same patrol. [AscentHunt.swift](src/AscentHunt.swift) times the glance and the breakaway from the available straightaway. [AscentWatchers.swift](src/AscentWatchers.swift) builds each machine in the scene.
 
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
@@ -153,6 +155,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 
 | Seed | Seconds | What to look for |
 | --- | ---: | --- |
+| 17543 | 1.54 | A right kick turn between the pines |
 | 21 | 1.91 | A vault over timber |
 | 42 | 2.85–4.21 | A left shoulder roll off the wall |
 | 17543 | 4.25–6.59 | A hand-over-hand climb out of the ravine |

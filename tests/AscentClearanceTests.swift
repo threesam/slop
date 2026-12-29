@@ -160,6 +160,28 @@ struct AscentClearanceTests {
         }
         print("Ascent corner approach, swing and exit clear in both views at 60 Hz")
 
+        for (seed,id) in [(UInt64(17543),0),(17543,1),(17543,8),(4,8),(73,2)] {
+            let route = AscentRoute(seed)
+            let s = AscentSection(route.seed,id)
+            let turn = s.cut!
+            let a = AscentMotion.seconds(at:s.start+turn.start-1,seed:route.seed)
+            let b = AscentMotion.seconds(at:s.start+turn.end,seed:route.seed)
+            for tick in Int(60*a)...Int(60*b) {
+                for pov in [true,false] {
+                    let scene = Ascent.Flight(Double(tick)/60,route,firstPerson:pov)
+                    let view = scene.camera(1.6)
+                    let eye = xyz(view.eye)
+                    precondition(!scene.blocks.contains { obstructs(eye,$0) },"blocked cut at \(seed) \(tick)")
+                    if !pov && abs(scene.motion.cutAge) < 1.5 {
+                        let center = scene.motion.road.frame.world(scene.motion.pelvis)-eye
+                        let depth = simd_dot(center,xyz(view.forward))
+                        precondition(depth > 3 && abs(simd_dot(center,xyz(view.right))) < 0.24*depth)
+                    }
+                }
+            }
+        }
+        print("Ascent kick turns clear and framed in both views at 60 Hz")
+
         for (seed,id) in [(UInt64(17543),0),(17543,3),(17543,4),(17543,8),(21,2)] {
             let route = AscentRoute(seed)
             let s = AscentSection(route.seed,id)

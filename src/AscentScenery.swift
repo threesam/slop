@@ -6,16 +6,20 @@ extension AscentSection {
     // surroundings along each handhold would fold the far bank over the
     // exit and put trusses across the jump.
     func frontage(_ index: Int) -> AscentPose {
-        guard let c = corner, (c.start...c.end).contains(index) else { return path[index] }
-        let a = path[c.start], b = path[c.end]
-        let t = Float(index-c.start)/Float(c.end-c.start)
+        let span: ClosedRange<Int>
+        if let c = corner, (c.start...c.end).contains(index) { span = c.start...c.end }
+        else if let c = cut, (c.start...c.end).contains(index) { span = c.start...c.end }
+        else { return path[index] }
+        let a = path[span.lowerBound], b = path[span.upperBound]
+        let t = Float(index-span.lowerBound)/Float(span.upperBound-span.lowerBound)
         let d = b.p-a.p
         return AscentPose(p:a.p+d*t,forward:simd_normalize(AscentVector(d.x,0,d.z)),up:a.up)
     }
 
     func atCorner(_ start: Int, _ end: Int) -> Bool {
-        guard let c = corner else { return false }
-        return end >= c.start && start <= c.end
+        if let c = corner, end >= c.start && start <= c.end { return true }
+        if let c = cut, end >= c.start && start <= c.end { return true }
+        return false
     }
 }
 
@@ -84,6 +88,12 @@ struct AscentStreet: Equatable {
                 let jitter = (seed.draw(key,505)-0.5)*(interval-9.5)
                 let center = (Float(i)+0.5)*interval+jitter
                 while k+1 < depth.count && depth[k+1] < center { k += 1 }
+                // An inside corner can put two addresses a whole block
+                // apart along the route but on the same piece of ground.
+                if let last = lots.last, last.side == side {
+                    while k+1 < path.count && simd_distance(path[k].p,path[last.step].p) <= 8 { k += 1 }
+                    if k+1 == path.count { break }
+                }
                 let address = start+k
                 let size = min(1,(interval-1.1)/10.2)*(0.88+0.12*seed.draw(key,506))
                 let setback = 0.16+1.8*seed.draw(key,507)

@@ -109,6 +109,7 @@ struct AscentSection {
     }
     private(set) var crossings = [Crossing]()
     private(set) var corner: AscentCorner?
+    private(set) var cut: AscentCut?
     private(set) var passage: AscentPassage?
     private(set) var pursuitRun: Range<Int>?
     static let runout = 6
@@ -285,6 +286,11 @@ struct AscentSection {
             }
             planCorner(seed)
             if passage == nil { planPassage(seed) }
+            if let turn = redirect(seed) {
+                cut = turn
+                crossings.removeAll { $0.landing >= turn.start-2 && $0.center-$0.span <= turn.end+2 }
+                turn.shape(&path)
+            }
             if kind == .trail && Self.slot(id) > 0 { street.subdivide(path,start,seed) }
         }
         var xs = (path+bypass).map { $0.p.x }
