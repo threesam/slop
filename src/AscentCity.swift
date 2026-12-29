@@ -99,7 +99,9 @@ extension Ascent.Flight {
                 }
                 box(parcel.origin+V(0,-1.8,15.91),V(34,5.67,0.49),7)
             }
-            if s.kind == .viaduct { gantry(key,p) }
+            if s.kind == .viaduct {
+                if s.encounter { foundry(parcel) } else { gantry(key,p) }
+            }
             if s.kind == .switchyard {
                 for j in [1,3] {
                     let k = s.entry+s.length*j/4
@@ -123,6 +125,12 @@ extension Ascent.Flight {
                 let x = side == 0 ? low-near : high+near
                 let roof = V(parcel.origin.x+x,base.y+motion.random(index,12)*29-6,base.z)
                 guard simd_length_squared(V(roof.x,0,roof.z)) < 82*82 else { continue }
+                if s.kind == .viaduct && s.encounter {
+                    // Leave a clear avenue for the walking foundry.
+                    let crossing = s.path[mid+4]
+                    let depth = simd_dot(roof-parcel.origin-crossing.p,crossing.forward)
+                    if abs(depth) < 13 { continue }
+                }
                 tower(index,roof,4.6+5*motion.random(index,13),7.8)
                 if motion.random(index,32) < 0.36 { chimney(roof,index) }
                 let post = roof+up*2

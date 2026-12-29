@@ -183,6 +183,12 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     } else {
         c += glint*(.077*edge + shine*.75);
     }
+    if (v.size.z > 0. && m != 2.) {
+        float3 sweep = v.forward.xyz + v.right.xyz*(.5*v.size.w) - v.up.xyz*.29;
+        float alignment = saturate(dot(ray,normalize(sweep)));
+        float light = powr(alignment,18.)*exp(-.075*dist);
+        c += float3(1.,.28,.075)*light*v.size.z*(.15+.64*saturate(-dot(ray,n)));
+    }
     c *= 1.-.43*failure;
     c += glint*v.storm.z*(.18+.37*max(0.,n.y));
     float mist = 1.-exp(-.027*max(0.,dist-5.));

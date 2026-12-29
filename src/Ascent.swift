@@ -68,7 +68,8 @@ final class Ascent {
         let destination = target ?? output!
         let world = Flight(time, route, firstPerson: firstPerson)
         var view = world.camera(Float(w) / Float(h))
-        view.size = Row(Float(w),Float(h),0,0)
+        let pressure = world.motion.pursuit
+        view.size = Row(Float(w),Float(h),pressure,sin(world.motion.relative*0.38))
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = msaa ?? color
         if samples > 1 { pass.colorAttachments[0].resolveTexture = color }

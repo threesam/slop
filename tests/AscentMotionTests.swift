@@ -6,6 +6,7 @@ struct AscentMotionTests {
     static func main() {
         var jumps = 0, contacts = 0, inverted = 0
         var actions = Set<AscentSection.Obstacle>()
+        var pursuit: Float = 0
         var fastest: Double = 0
         var rain: Float = 0, steam: Float = 0, outage: Float = 0, flash: Float = 0
         var visited = Set<AscentSection.Kind>()
@@ -21,6 +22,9 @@ struct AscentMotionTests {
                 precondition(advance > 0.025 && advance < 0.051)
                 fastest = max(fastest,advance*120)
                 let section = run.road.current
+                pursuit = max(pursuit,run.pursuit)
+                precondition(abs(run.pursuit-previous.pursuit) < 0.012)
+                if !section.encounter { precondition(run.pursuit == 0) }
                 let weather = AscentWeather(run)
                 rain = max(rain,weather.rain)
                 steam = max(steam,abs(weather.vent.w))
@@ -92,7 +96,7 @@ struct AscentMotionTests {
                 previous = run
             }
         }
-        precondition(rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
+        precondition(pursuit == 1 && rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 4.8)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
         precondition(visited.count == AscentSection.Kind.allCases.count)

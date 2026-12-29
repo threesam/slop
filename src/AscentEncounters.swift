@@ -97,3 +97,83 @@ extension Ascent.Flight {
         }
     }
 }
+
+extension Ascent.Flight {
+    // A walking foundry traverses the viaduct. Each foot shuttles between
+    // fixed pads on opposite sides of the deck while the body keeps moving.
+    func foundry(_ parcel: Parcel) {
+        let s = parcel.section
+        let k = (s.entry+s.exit)/2+4
+        let time = Float(motion.step-Double(s.start+k-28))/4.1
+        guard abs(time) < 21 else { return }
+        let pose = s.path[k]
+        let origin = parcel.origin+pose.p
+        let x = pose.right*s.sign, z = pose.forward*s.sign
+        let travel = time*5.7
+        let body = origin+x*travel+up*(7.8+0.27*cos(time*5.97))
+        box(body,V(13,3.74,7.4),7,0.46,x:x,z:z)
+        box(body+up*2.45-x*0.82,V(9,2.71,6.4),7,0.58,x:x,z:z)
+        for j in 0..<9 {
+            let offset = Float(j)-4
+            let base = body+x*offset+up*3.71
+            let stack = base+up*(1.5+motion.random(s.id,j)*5)
+            bar(base,stack,0.48,7,0.44)
+            if j%2 == 0 { box(stack,V(0.24,0.17,0.22),2) }
+            let chain = body+x*offset-up*1.81
+            let sway = sin(time*1.92+offset*0.61)
+            let end = chain-up*(1.19+motion.random(s.id,j+10)*1.6)+x*sway
+            bar(chain,end,0.078,0)
+            box(end,V(0.21,0.44,0.19),6)
+        }
+        let head = body+x*8-up*0.51
+        box(head,V(3.3,2.8,4.7),7,0.52,x:x,z:z)
+        for side: Float in [-1,1] {
+            box(head+z*side*2.38,V(2.11,0.21,0.12),2,x:x,z:z)
+            let edge = body+z*side*3.81
+            bar(edge-x*5.6,edge+x*5.6,0.12,2,0.27)
+            for end: Float in [-1,1] {
+                let hip = edge+x*end*4.42
+                let along = travel+end*4.42+side*1.27
+                let stride = along/12
+                let pad = floor(stride+0.5)
+                let t = min(1,max(0,(stride-pad)*2+0.5))
+                let reach = 12*pad-6+12*t*t*(3-2*t)
+                let lift = sin(Float.pi*t)
+                let foot = origin+x*reach+z*side*3.94+up*(13.6*lift-8)
+                let knee = hip+x*end*4+z*side*1.45+up*(lift*4-2)
+                bar(hip,knee,1.08,7,0.58)
+                bar(knee,foot,0.65,7,0.51)
+                bar(knee,knee+(foot-knee)*0.59,0.97,0)
+                box(knee,V(1.55,1.55,1.55),7,x:x,z:z)
+                box(knee+z*side*0.81,V(0.49,0.49,0.08),2,x:x,z:z)
+                box(foot,V(2.2,0.86,1.59),0,x:x,z:z)
+            }
+        }
+    }
+
+    // The body remains behind the lens. Only the ends of two feelers
+    // sweep into peripheral vision, lit by the searchlight from behind.
+    func pursuit() {
+        let pressure = motion.pursuit
+        guard pressure > 0 else { return }
+        let frame = motion.road.frame
+        let t = motion.relative*0.49
+        for side: Float in [-1,1] {
+            let reach = pressure*(0.54+0.46*sin(t+side*1.34))
+            let start = frame.world(V(side*2.25,2.63,-6.4))
+            let middle = frame.world(V(side*2.18,1.87+0.35*cos(t),-2.3))
+            let joint = frame.world(V(side*1.66,1.60+0.36*cos(t),3.92*reach-2.7))
+            let tip = frame.world(V(side*1.19,1.04+0.19*cos(t),4.35*reach-2.48))
+            bar(start,middle,0.22,7)
+            bar(middle,joint,0.124,6)
+            bar(joint,tip,0.084,0)
+            let marker = joint+(tip-joint)*0.22
+            bar(marker,marker+(tip-joint)*0.11,0.102,2,0.97)
+            for j in -1...1 {
+                let claw = tip+frame.world(V(0.12*Float(j),-0.18,0.31))
+                bar(tip,claw,0.046)
+                bar(claw,claw+frame.world(V(-side*0.18,-0.07,-0.06)),0.028,6)
+            }
+        }
+    }
+}

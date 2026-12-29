@@ -20,6 +20,7 @@ extension Ascent {
             // their mesh. Buildings, falling rain and the sun stay in town.
             for i in rounded.indices { orient(&rounded[i]) }
             for i in blocks.indices { orient(&blocks[i]) }
+            pursuit()
             spray()
             for parcel in motion.road.parcels {
                 stairs(parcel)
@@ -54,7 +55,7 @@ extension Ascent {
             let view = AscentMotion.Gaze(eye: frame.world(relative.eye),
                                          forward: frame.world(relative.forward),
                                          right: frame.world(relative.right))
-            let angle: Float = gaze == nil ? 1.74 : 1.47-0.069*motion.sprint
+            let angle: Float = gaze == nil ? 1.74 : 1.47-0.069*motion.sprint-0.08*motion.pursuit
             let lens = angle*min(1,sqrt(aspect*1.3))
             let light = Vector(0.139*Float(cos(0.125*motion.time + motion.phase)), 0.575 + 0.03*Float(cos(motion.time*0.27)), 1)
             let sun = simd_normalize(light)

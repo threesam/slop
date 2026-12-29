@@ -57,6 +57,12 @@ struct AscentMotion {
         return blend((relative+2.52)/1.28)*blend((-relative+0.27)/1.23)
     }
 
+    var pursuit: Float {
+        let s = road.current
+        guard s.encounter && (s.kind == .shaft || s.kind == .switchback || s.kind == .fold) else { return 0 }
+        return blend((relative+18)/9)*blend((16-relative)/8)
+    }
+
     var lift: Float {
         var height: Float = 0
         let nearest = Int(step.rounded())
