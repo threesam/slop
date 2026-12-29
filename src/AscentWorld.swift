@@ -399,8 +399,11 @@ extension Ascent {
             func curl(_ running: V, _ curled: V) -> V { running+(curled-running)*tuck }
             let duck = motion.action(.duck), skid = motion.action(.slide)
             let lean = duck+motion.action(.ledge)+motion.plant
-            let height = 0.48-0.09*jump-0.24*lean-0.17*skid
-            let spine = Vector(0.019*twist,height,(0.203+jump*0.197+0.24*lean-0.53*skid)*(1-spread)+0.046*spread)
+            let upright = motion.runningSpine
+            let fold = min(1,jump+lean+skid+spread)
+            let height = upright.y+(0.48-upright.y)*fold-0.09*jump-0.24*lean-0.17*skid
+            let pitch = upright.z+(0.203-upright.z)*fold+jump*0.197+0.24*lean-0.53*skid
+            let spine = Vector(0.019*twist,height,pitch*(1-spread)+0.046*spread)
             var back = curl(spine,V(0,0.38,0.33))
             back += V(0.19*motion.steer,-0.087*motion.push,0)
             back.x += 0.060*(motion.link?.lean ?? 0)
@@ -489,7 +492,7 @@ extension Ascent {
                 bodyRight = simd_normalize(east+(move.right-east)*move.weight)
             } else { bodyRight = across }
             let bodyFront = simd_cross(bodyRight,up)
-            let hem = pelvis + up*0.056 - bodyFront*0.053
+            let hem = pelvis + up*0.056 - bodyFront*(0.015+0.038*fold)
             let waist = hem+(neck-hem)*0.32
             cloth(hem,waist,0.19,0.158,4,0.95,flat:0.77)
             cloth(waist,neck,0.158,0.20,4,1,flat:0.77)
@@ -500,7 +503,10 @@ extension Ascent {
             let headRight = look == 0 && gather == 0 ? bodyRight : V(cos(look),0,-sin(look))
             let face = simd_normalize(simd_cross(headRight,crown))
             cloth(neck,neck+crown*0.075+face*0.024,0.155,0.117,4,0.78)
-            let chin = neck + V(-0.035*lead,-0.035,-0.055)*tuck
+            // Stack the ears over the shoulders. The head mesh includes
+            // its own forward offset from the base of the neck.
+            let headSet = 0.058*(1-fold)*(1-tuck)*(1-(motion.traverse?.weight ?? 0))
+            let chin = neck - face*headSet + V(-0.035*lead,-0.035,-0.055)*tuck
             runnerHead(chin,crown,face,tuck)
             let pack = pelvis + back*0.64 - bodyFront*0.176
             cloth(pack-back*0.23,pack+back*0.20,0.145,0.151,3,1.45,flat:0.62)

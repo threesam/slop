@@ -31,6 +31,10 @@ struct AscentMotionTests {
                 fastest = max(fastest,advance*144)
                 let section = run.road.current
                 if let body = run.run {
+                    let spine = run.runningSpine
+                    precondition(abs(simd_length(spine)-0.52) < 0.0001)
+                    precondition((0.07...0.14).contains(atan2(spine.z,spine.y)),
+                                 "running trunk pitched away from vertical")
                     if let k = body.support {
                         let side = section.runnerFoot(k)!
                         let foot = run.leg(side).foot

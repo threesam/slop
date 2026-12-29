@@ -325,6 +325,15 @@ struct AscentMotion {
     }
 
     var beat: Float { run?.phase ?? strideBeat }
+    // The angle is measured from vertical. A tall, fixed-length trunk
+    // tips slightly into the ground reaction, then opens on toe-off.
+    // Ducking and rotating around a hold are separate from the stride.
+    var runningSpine: Vector {
+        let load = max(0,(run?.acceleration.y ?? -9.81)+9.81)
+        let pressure = min(1,load/40)*(run?.weight ?? 0)
+        let tilt: Float = 0.082 + 0.047*pressure
+        return Vector(0,0.52*cos(tilt),0.52*sin(tilt))
+    }
     var pelvis: Vector {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
