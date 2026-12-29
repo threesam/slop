@@ -15,6 +15,7 @@ struct AscentMotion {
     let crossing: AscentSection.Crossing?
     let distance: Float
     let roll: Roll?
+    let transfer: AscentTransfer?
 
     let dive: AscentDive?
 
@@ -61,6 +62,7 @@ struct AscentMotion {
         let local = step-Double(section.start)
         crossing = section.crossings.first { abs(local-Double($0.center)) < Double($0.span+3) }
         distance = Float(local-Double(crossing?.center ?? 0))
+        transfer = AscentTransfer(crossing,road,distance,seed)
         // Recovery outlasts the jump. Derive both phases from the same
         // touchdown so a cold seek can land halfway through a roll.
         if let landing = section.rollLanding {
@@ -187,12 +189,16 @@ struct AscentMotion {
     var side: Float { crossing?.side ?? 0 }
     var air: Float {
         guard let crossing else { return 0 }
+        if crossing.hanging { return transfer?.weight ?? 0 }
         let u = distance/(Float(crossing.span)-0.20)
         return max(0,1-u*u)
     }
     var wall: Float { crossing?.move == .wall ? air : 0 }
     var vault: Float { crossing?.move == .vault ? air : 0 }
-    var lift: Float { (0.55+(crossing?.extraLift ?? 0))*air + 0.08*vault - 0.12*wall }
+    var lift: Float {
+        if transfer != nil { return 0 }
+        return (0.55+(crossing?.extraLift ?? 0))*air + 0.08*vault - 0.12*wall
+    }
     var load: Float {
         if road.current.zone == .eye {
             let left = Float(Double(road.current.end)-step)
@@ -267,7 +273,11 @@ struct AscentMotion {
         let landing = road.frame.local(road.contact(k+2).up)
         let tilt = normal + (landing-normal)*ease
         var pitch = atan2(tilt.z,tilt.y) + swing*(0.32 + 0.27*cos(s*Float.pi))
-        if let crossing, air > 0 {
+        if let transfer {
+            let sign: Float = side == 0 ? -1 : 1
+            p += (transfer.leg(sign)-p)*transfer.weight
+            pitch += ((transfer.swing ? 0.81:0.26)-pitch)*transfer.weight
+        } else if let crossing, air > 0 {
             let sign: Float = side == 0 ? -1 : 1
             let lead = sign*crossing.side
             let fold = blend((Float(crossing.span)-0.19-abs(distance))/0.79)
@@ -299,6 +309,7 @@ struct AscentMotion {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
         let hips = Vector(lateral-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip-weight,0)
+        if let transfer { return hips+(transfer.hips-hips)*transfer.weight }
         return hips + (Vector(0,0.46,-0.15)-hips)*(roll?.tuck ?? 0)
     }
     var hip: Vector { Vector(0.103,0,0.048*sin(beat)*(1-(roll?.tuck ?? 0))) }
@@ -309,7 +320,7 @@ struct AscentMotion {
 
     var gaze: Gaze {
         let view = runningGaze
-        return dive?.gaze(view) ?? roll?.camera(view) ?? view
+        return dive?.gaze(view) ?? transfer?.gaze(view) ?? roll?.camera(view) ?? view
     }
 
     var runningGaze: Gaze {

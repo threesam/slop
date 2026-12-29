@@ -111,7 +111,16 @@ struct AscentRouteTests {
                     let a = s.path[i], b = s.path[i+1]
                     precondition(route.seed.address(s.start+i) == id)
                     precondition(abs(simd_length(a.right)-1) < 1e-5)
-                    precondition((0.63...1.2).contains(simd_distance(a.p,b.p)))
+                    let stride = simd_distance(a.p,b.p)
+                    if let hold = s.crossings.first(where: {
+                        $0.hanging && ($0.center-$0.span..<$0.landing).contains(i)
+                    }) {
+                        // These are time samples through empty space. Check
+                        // the scale of the leap independent of its duration.
+                        let width: Float = hold.move == .swing ? 6.25 : 3.28
+                        let rise: Float = hold.move == .swing ? 0.38 : 1.86
+                        precondition(abs(stride*Float(hold.span*2)-hypot(width,rise)) < 0.001)
+                    } else { precondition((0.63...1.2).contains(stride)) }
                     precondition(simd_dot(a.up,b.up) > 0.96)
                 }
                 if s.kind == .turntable || s.kind == .lift {

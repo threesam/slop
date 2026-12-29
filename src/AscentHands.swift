@@ -104,6 +104,15 @@ extension Ascent.Flight {
             curl += (0.075+0.047*sin(dive.elapsed*2.06+side)-curl)*glide
             fan += (0.94-0.86*point-fan)*glide
         }
+        if let hold = motion.transfer {
+            let grip = hold.lock(side)
+            let frame = AscentHand.frame(hold.pivot.forward,right:hold.pivot.right,up:up)
+            let hook = simd_quatf(angle:hold.swing ? -0.37:0,axis:east)
+            orientation = simd_slerp(orientation,frame*hook,grip)
+            let close = hold.swing ? 0.83:0.085
+            curl += (Float(close)-curl)*grip
+            fan += (0.12-fan)*grip
+        }
         let h = AscentHand(wrist,side,rotation:orientation,curl:curl,fan:fan)
         // The cuff follows the sleeve. The palm can rotate independently.
         cloth(wrist-wristAxis*0.08,wrist-wristAxis*0.014,0.055,0.044,23,0.89)

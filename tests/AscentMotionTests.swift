@@ -56,7 +56,12 @@ struct AscentMotionTests {
                 if let crossing = run.crossing {
                     if abs(run.distance) < 0.025 {
                         moves.insert(crossing.move)
-                        precondition(run.lift > 0.4 && run.gap(run.base))
+                        precondition(run.gap(run.base))
+                        if crossing.hanging {
+                            let hold = run.transfer!
+                            precondition(hold.lock(-1) == 1 && hold.lock(1) == 1)
+                            precondition(hold.hips.y < hold.pivot.p.y-0.75)
+                        } else { precondition(run.lift > 0.4) }
                         if crossing.move == .wall {
                             let foot = run.leg(run.side < 0 ? 0 : 1).foot
                             let support = run.crossingPoint(AscentVector(run.side*1.166,0.63+crossing.extraLift,0))
@@ -89,7 +94,16 @@ struct AscentMotionTests {
                     let last = previous.roll?.eyes ?? simd_quatf(angle:0,axis:AscentVector(1,0,0))
                     rotation += (roll.eyes*last.inverse).angle
                 } else {
-                    precondition((0.60...(1.62+run.lift)).contains(view.eye.y) && view.eye.z > 0)
+                    if let hold = run.transfer {
+                        let head = view.eye-run.pelvis
+                        precondition((0.35...1.15).contains(simd_length(head)))
+                        for side: Float in [-1,1] where hold.lock(side) == 1 {
+                            let shoulder = run.pelvis+hold.chest+hold.pivot.right*(side*0.19)
+                            precondition(simd_distance(shoulder,hold.wrist(side)) < 0.66)
+                        }
+                    } else {
+                        precondition((0.60...(1.62+run.lift)).contains(view.eye.y) && view.eye.z > 0)
+                    }
                     if previous.roll != nil {
                         precondition(abs(rotation-2*Float.pi) < 0.01)
                         rotation = 0
@@ -113,8 +127,17 @@ struct AscentMotionTests {
                 let depth = simd_dot(target,framed.forward)
                 let vertical = simd_cross(framed.forward,framed.right)
                 let slope = simd_dot(target,vertical) / depth
-                precondition(depth > 1.55 && (-0.65...0.68).contains(slope), "lost next flight")
-                precondition(abs(simd_dot(target,framed.right)/depth) < 0.20+0.44*run.air, "off center \(run.step)")
+                if let c = run.crossing, c.hanging && run.distance < Float(c.span) {
+                    // The aim tracks a real handhold instead of the four
+                    // missing treads immediately ahead of the runner.
+                    if let h = run.transfer, (0.275...0.315).contains(h.t) {
+                        let delta = h.pivot.p-view.eye
+                        precondition(simd_dot(simd_normalize(delta),view.forward) > 0.75)
+                    }
+                } else {
+                    precondition(depth > 1.55 && (-0.65...0.68).contains(slope), "lost next flight")
+                    precondition(abs(simd_dot(target,framed.right)/depth) < 0.20+0.44*run.air, "off center \(run.step)")
+                }
                 if run.plant > 0.99 && run.distance < -0.73 {
                     let hand = run.palm-view.eye
                     let z = simd_dot(hand,view.forward)
@@ -152,7 +175,9 @@ struct AscentMotionTests {
                         if run.skippedStride(k) {
                             precondition(run.roll != nil && leg.foot.y > 0.10)
                         } else if run.gap(k) {
-                            precondition(run.lift > 0 && offset.y > 0.35)
+                            if let h = run.transfer {
+                                precondition(h.weight > 0 && simd_distance(leg.root,leg.foot) < 0.92)
+                            } else { precondition(run.lift > 0 && offset.y > 0.35) }
                         } else {
                             let planted = SIMD3<Float>(side == 0 ? -0.115 : 0.115,0.092,-0.002)
                             precondition(simd_distance(offset,planted) < 0.0001,"sliding foot")
@@ -166,7 +191,7 @@ struct AscentMotionTests {
         precondition(pursuit == 1 && rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 5.76)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
-        precondition(moves.count == 3 && braces > 10 && landings > 100)
+        precondition(moves.count == AscentSection.Crossing.Move.allCases.count && braces > 10 && landings > 100)
         precondition(rolls > 15 && shoulders.count == 2 && bracesOnDeck > rolls*3)
         print("\(rolls) rolls over both shoulders, fastest rolling gaze change \(rollPeak) degrees/s")
         print("\(jumps) jumps, \(contacts) boot plants, \(braces) wall brace samples")

@@ -51,9 +51,34 @@ extension Ascent.Flight {
         let p = parcel.origin + middle.p
         guard simd_length_squared(p) < 64*64 else { return }
         let x = middle.right, y = middle.up, z = middle.forward
+        if crossing.hanging {
+            let hold = s.anchor(crossing)
+            let grip = parcel.origin+hold.p
+            let tone: Float = s.zone == .forest ? 10:6
+            let x = hold.right, z = hold.forward
+            if crossing.move == .swing {
+                let half = s.width*0.5+0.68
+                bar(grip-x*half,grip+x*half,0.073,tone)
+                for side: Float in [-1,1] {
+                    let post = grip+x*(side*half)
+                    bar(post-y*6,post+y*0.32,0.19,tone)
+                    bar(post-y*1.08,post-x*(side*0.51),0.096,tone)
+                    let wrap = grip+x*(side*0.26)
+                    bar(wrap-x*0.13,wrap+x*0.13,0.081,5,0.75)
+                }
+            } else {
+                box(grip-y*1.68+z*0.32,V(s.width+0.26,3.33,0.64),tone,x:x,z:z)
+                box(grip-y*0.065+z*0.105,V(s.width+0.34,0.13,0.21),tone,1.48,x:x,z:z)
+                for side: Float in [-1,1] {
+                    let mark = grip+x*(side*0.25)-y*0.06-z*0.005
+                    box(mark,V(0.23,0.035,0.02),5,x:x,z:z)
+                }
+            }
+            return
+        }
         if s.zone == .forest {
             switch crossing.move {
-            case .leap: break
+            case .leap, .swing, .mantle: break
             case .vault:
                 let rail = p+y*(AscentSection.Crossing.railHeight-0.09)
                 box(rail,V(s.width,0.18,0.22),10,x:x,y:y,z:z)
@@ -87,7 +112,7 @@ extension Ascent.Flight {
             }
         }
         switch crossing.move {
-        case .leap: break
+        case .leap, .swing, .mantle: break
         case .vault:
             let rail = p+y*AscentSection.Crossing.railHeight
             let half = s.width*0.43

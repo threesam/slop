@@ -131,6 +131,8 @@ Each circuit takes about five minutes. The districts stay in order while the ter
 
 Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. The runner plants a hand, rolls over one shoulder and comes up running. The first-person camera follows the full turn. Use `--ascent-chase` to keep the camera upright during the roll.
 
+The route also reserves space for a bar swing or a cat leap onto a ledge. The lead hand catches first. The hips swing under a bar before release, or the feet brace on the wall while the chest comes up over the edge. Linked moves change hands and leave six to eight strides between them. [AscentTransfer.swift](src/AscentTransfer.swift) shares grip positions with the scenery and both cameras. [AscentHands.swift](src/AscentHands.swift) sets wrist rotation, thumb opposition and the bend at each finger joint.
+
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 
 ```sh
@@ -146,6 +148,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 21 | 1.91 | A vault over timber |
 | 42 | 2.85–4.21 | A left shoulder roll off the wall |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
+| 21 | 28.50–35.34 | A cat leap and pull-up leading into a bar swing |
 | 21 | 43 | Hillside houses and utility poles |
 | 21 | 60 | The shopping strip at sundown |
 | 42 | 81.66 | A courier on the other fork |

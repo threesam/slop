@@ -1,0 +1,139 @@
+import Foundation
+import simd
+
+extension AscentSection {
+    // Both the solid and the animation use this edge. A turn in the
+    // approach must never drag the hand across the bar.
+    func anchor(_ c: Crossing) -> AscentPose {
+        var p = path[c.move == .swing ? c.center : c.landing]
+        p.p += c.move == .swing ? p.up*2.23 : -p.forward*0.38
+        return p
+    }
+}
+
+// An analytical pose in the fixed grip's frame. The guide clock keeps
+// advancing while the pelvis can stop, pendulate or pull up over a lip.
+struct AscentTransfer {
+    typealias V = AscentVector
+    let swing: Bool
+    let lead, t, weight, load: Float
+    let pivot: AscentPose
+    let hips, chest: V
+
+    private static func ease(_ x: Float) -> Float {
+        let u = max(0,min(1,x))
+        return u*u*(3-2*u)
+    }
+
+    init?(_ c: AscentSection.Crossing?, _ road: AscentWindow, _ distance: Float, _ seed: AscentSeed) {
+        guard let c, c.hanging, abs(distance) < Float(c.span) else { return nil }
+        let section = road.current
+        let reference = section.anchor(c)
+        let frame = road.frame
+        let grip = AscentPose(p:frame.local(reference.p-frame.p),forward:frame.local(reference.forward),up:frame.local(reference.up))
+        pivot = grip
+        let u = 0.5+distance/(2*Float(c.span))
+        let swing = c.move == .swing
+        self.swing = swing
+        lead = c.side
+        t = u
+        let margin = 0.18/Float(c.span*2)
+        weight = Self.ease((u-margin)/0.18)*Self.ease((1-margin-u)/0.20)
+        let r = seed.draw(section.start+c.center,418)
+        let climb = Self.ease((u-0.53-0.045*r)/0.32)
+        let angle = (u-0.5)*3.32+0.16*sin((u-0.5)*10.2)
+        let takeoff = section.path[c.center-c.span].p
+        let landing = section.path[c.landing].p
+        let atStart = reference.local(takeoff-reference.p)+V(0,0.77,0)
+        let atEnd = reference.local(landing-reference.p)+V(0,0.77,0)
+        let body: V
+        let lean: V
+        if swing {
+            // Project the incoming velocity onto the tangent. The pelvis
+            // travels along the arc, with its fastest pass under the bar.
+            let radius: Float = 0.975+0.014*r
+            let x = c.side*0.092*sin(8*u-1.8)
+            func arc(_ a: Float) -> V { V(x,-cos(a)*radius,sin(a)*radius) }
+            let endAngle = 0.24*Float(3.32)+0.16*sin(Float(2.448))
+            if u < 0.26 {
+                let q = u/0.26
+                body = atStart+(arc(-endAngle)-atStart)*q+V(0,1.45*q*(1-q),0)
+            } else if u > 0.74 {
+                let q = (u-0.74)/0.26
+                body = arc(endAngle)+(atEnd-arc(endAngle))*q+V(0,0.85*q*(1-q),0)
+            } else {
+                body = arc(angle)
+            }
+            let a = max(-0.88,min(0.89,angle))
+            let tilt = V(0,0.49*cos(a),-0.49*sin(a))
+            let release = Self.ease((u-0.72)/0.25)
+            lean = tilt+(V(0,0.48,0.25)-tilt)*release
+            load = Self.ease((u-0.11)/0.16)*Self.ease((0.90-u)/0.17)
+        } else {
+            // Cat leap. Absorb against the face on bent knees, settle,
+            // then pull the chest over the edge before moving the hips.
+            let q = min(1,u/0.32)
+            let inward = Self.ease((u-0.33)/0.13)*Self.ease((0.64-u)/0.16)
+            let drive = Self.ease((u-0.69)/0.30)
+            let x = c.side*(0.115*(1-climb)-0.096*climb)
+            let hang = V(x,-0.87-0.085*inward,-0.55+0.08*inward)
+            let arrived = atStart+(hang-atStart)*q+V(0,1.91*q*(1-q),0)
+            body = arrived+V(0,1.20*climb+0.44*drive,0.17*climb+0.76*drive)
+            lean = V(-x*0.36,0.47-0.22*climb,0.16+0.23*climb)
+            load = Self.ease((u-0.14)/0.18)*Self.ease((0.86-u)/0.13)
+        }
+        hips = grip.p+grip.world(body)
+        chest = grip.world(lean)
+    }
+
+    func lock(_ side: Float) -> Float {
+        let delay: Float = side == lead ? 0 : 0.048
+        let reach = Self.ease((t-(swing ? 0.08:0.14)-delay)/0.16)
+        let release = Self.ease(((swing ? 0.838:0.88)-t-delay)/0.12)
+        return reach*release
+    }
+
+    func wrist(_ side: Float) -> V {
+        let x = side*(side == lead ? 0.265:0.211)
+        return pivot.p+pivot.world(V(x,swing ? 0.014:0.038,swing ? -0.082:-0.068))
+    }
+
+    func leg(_ side: Float) -> V {
+        let front = side == lead
+        if swing {
+            let sweep = sin((t-0.43)*6.3)
+            return hips+pivot.world(V(side*0.15,front ? -0.57:-0.69,sweep*0.39+(front ? 0.14:-0.09)))
+        }
+        let shoe = pivot.p+pivot.world(V(side*0.188,front ? -1.22:-1.49,-0.235))
+        let plant = Self.ease((t-0.19)/0.16)
+        let after = Self.ease((t-(front ? 0.51:0.58))/0.23)
+        let tuck = hips+pivot.world(V(side*0.21,-0.33,0.11))
+        let clear = pivot.p+pivot.world(V(side*0.26,0.17,-0.26))
+        let move = Self.ease((t-(front ? 0.76:0.83))/0.14)
+        let pressed = tuck+(shoe-tuck)*plant
+        let lifted = pressed+(clear-shoe)*after
+        return lifted+pivot.forward*(0.50*move)
+    }
+
+    func gaze(_ base: AscentMotion.Gaze) -> AscentMotion.Gaze {
+        let look = swing ? Self.ease((t-0.21)/0.39) : Self.ease((t-0.55)/0.31)
+        let catchUp = Self.ease((t-0.225)/0.15)
+        let pitch: Float = swing ? 0.46-0.71*look : 0.33+0.42*catchUp-1.01*look
+        let aim = pivot.world(V(0.12*lead*sin(6.28*t),sin(pitch),cos(pitch)))
+        let bank = lead*0.15*sin(7.2*t)*load
+        // Lead the shoulders as the bar passes overhead. Keep enough
+        // standoff to see both hands on a vertical catch.
+        let baseOffset: Float = swing ? 0.16*look-0.03 : -0.065
+        var head = hips+chest+pivot.up*0.17+pivot.forward*baseOffset
+        if swing {
+            // Carry the gaze ahead of the chest as the legs swing past
+            // the pivot. Avoid a second fast head movement on release.
+            let follow = Self.ease((t-0.49)/0.46)
+            head += (base.eye-head)*follow
+        }
+        let z = simd_normalize(base.forward+(aim-base.forward)*weight)
+        let x = simd_normalize(simd_cross(pivot.up,z))
+        let side = base.right+(x*cos(bank)+simd_cross(z,x)*sin(bank)-base.right)*weight
+        return .init(eye:base.eye+(head-base.eye)*weight,forward:z,right:simd_normalize(side-z*simd_dot(z,side)))
+    }
+}

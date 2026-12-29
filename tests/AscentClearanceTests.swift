@@ -72,6 +72,42 @@ struct AscentClearanceTests {
         }
         print("Ascent shutdown keeps both pipe yards open and both halls covered")
 
+        // Recover the actual rendered wrists from the palm pads. Compare
+        // with the bar/ledge in section coordinates, including curved runs.
+        var grips = Set<AscentSection.Crossing.Move>(), stagger = 0
+        for id in 0...3 {
+            let s = AscentSection(shuttered.seed,id)
+            for c in s.crossings where c.hanging {
+                let start = AscentMotion.seconds(at:s.start+c.center-c.span,seed:shuttered.seed)
+                let end = AscentMotion.seconds(at:s.start+c.landing,seed:shuttered.seed)
+                var pins = [Float:V]()
+                for tick in Int(start*60)...Int(end*60) {
+                    for pov in [true,false] {
+                        let scene = Ascent.Flight(Double(tick)/60,shuttered,firstPerson:pov)
+                        guard let h = scene.motion.transfer else { continue }
+                        let eye = xyz(scene.camera(1.6).eye)
+                        precondition(!scene.blocks.contains { obstructs(eye,$0) },"blocked grip at \(tick)")
+                        let palms = scene.rounded.filter { $0.center.w == 23 && $0.surface.x == 0.042 }
+                        precondition(palms.count == 2)
+                        if h.lock(h.lead) == 1 && h.lock(-h.lead) < 1 { stagger += 1 }
+                        for (i,side) in [Float(-1),1].enumerated() where h.lock(side) == 1 {
+                            let wrist = xyz(palms[i].center)-simd_normalize(xyz(palms[i].y))*0.033
+                            let local = scene.motion.road.frame.p+wrist
+                            let grip = s.anchor(c)
+                            let offset = grip.local(local-grip.p)
+                            precondition(simd_length(offset) < 0.30)
+                            if let fixed = pins[side] { precondition(simd_distance(local,fixed) < 0.00005) }
+                            pins[side] = local
+                        }
+                    }
+                }
+                precondition(pins.count == 2)
+                grips.insert(c.move)
+            }
+        }
+        precondition(grips == [.swing,.mantle] && stagger > 15)
+        print("Ascent staggered grips, fixed palms and camera clearance passed in both views")
+
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.
         var shoulders = Set<Float>(), contacts = 0

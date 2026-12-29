@@ -18,6 +18,8 @@ Imagine the run looks good for a minute, then the viewer loses the stairs, sees 
 
 ## Cinematics
 
+**A catch feels weightless.** Follow seed 21 from 28.50 to 35.34 seconds in both views. The leading palm should catch first, the hips should settle below the ledge and the feet should press into its face. On the next bar, watch the hips swing past the fixed hands before release. The clearance test recovers wrist positions from the rendered gloves at 60 Hz.
+
 **The jump feels like a cut.** Watch seed 21 from 243 to 260 seconds in first person. The iris should open ahead and pass overhead. Earth stays in front as the runner pitches headfirst into the dive. Check the boots pass above the hood in chase view. After the dive, the trail visible between the pines at 291 seconds should stay in place through the landing. Check the body pitch and the flare in chase view.
 
 **A roll looks like a camera spin.** Watch seed 42 from 2.85 to 4.21 seconds and seed 21 from 9.33 to 10.59 in both views. Check that the glove stays put as the body goes past it. The shoulder should touch down before the back and the hood should clear the deck. In first person the steel passes overhead and the next flight comes back into view as the runner stands. The clearance test samples these rolls at 60 Hz. If you change the rounded mesh in `solidVertex`, keep its latitude rings in sync with `lowestRing` in the chase pose.

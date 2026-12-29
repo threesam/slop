@@ -81,6 +81,12 @@ extension Ascent {
             let look = motion.point(motion.step+1.6)+up*(1.30-0.58*(motion.roll?.tuck ?? 0))
             var position = eye
             var target = look
+            if let hold = motion.transfer {
+                let center = hold.hips+hold.chest*0.67
+                let follow = center+hold.pivot.world(V(hold.lead*1.62,1.02,-3.44))
+                position += (follow-position)*hold.weight
+                target += (center-target)*hold.weight
+            }
             if let dive = motion.dive {
                 let pitch = 0.24+0.99*(1-dive.entry)+0.30*dive.entry*dive.tip
                 let center = V(0,0.86,0)
@@ -150,6 +156,23 @@ extension Ascent {
         // or skim the steel wall as the outside boot pushes away.
         private func traverse(_ side: Float, _ shoulder: Vector, _ elbow: inout Vector,
                               _ hand: inout Vector) {
+            if let hold = motion.transfer {
+                let grip = hold.lock(side)
+                // Keep each palm fixed through its own contact interval.
+                // The free elbow leads the push out of the catch.
+                let wrist = hold.wrist(side)
+                let lead = side == hold.lead
+                let kick = hold.pivot.world(V(side*0.23,lead ? -0.06:-0.28,lead ? 0.43:0.21))
+                hand += (shoulder+kick-hand)*hold.weight
+                hand += (wrist-hand)*grip
+                let v = hand-shoulder
+                let axis = simd_normalize(v)
+                let out = hold.pivot.world(V(side,-0.18,-0.43))
+                let pole = simd_normalize(out-axis*simd_dot(axis,out))
+                let depth = sqrt(max(0.001,0.32*0.32-simd_length_squared(v)*0.25))
+                elbow += (shoulder+v*0.50+pole*depth-elbow)*hold.weight
+                return
+            }
             let jump = motion.air
             guard jump > 0 || motion.plant > 0 else { return }
             let leading = side == motion.side
@@ -207,6 +230,10 @@ extension Ascent {
                     elbow += (brace-elbow)*motion.reach
                     wrist += (target-wrist)*motion.reach
                 }
+                if let hold = motion.transfer {
+                    let root = hold.hips+hold.chest+hold.pivot.right*(side*0.19)
+                    shoulder += (root-shoulder)*hold.weight
+                }
                 traverse(side,shoulder,&elbow,&wrist)
                 let brace = side == roll?.side ? (roll?.support ?? 0) : 0
                 if let roll {
@@ -243,7 +270,8 @@ extension Ascent {
 
         func runner() {
             let spread = motion.dive?.spread ?? 0
-            let beat = motion.beat, gait = sin(beat)*(1-spread), twist = cos(beat)*(1-spread)
+            let stride = (1-spread)*(1-(motion.transfer?.weight ?? 0))
+            let beat = motion.beat, gait = sin(beat)*stride, twist = cos(beat)*stride
             let jump = motion.air
             let pelvis = motion.pelvis+(V(0,0.88,0)-motion.pelvis)*spread
             let tuck = motion.roll?.tuck ?? 0, lead = motion.roll?.side ?? 0
@@ -252,7 +280,8 @@ extension Ascent {
             let lean = duck+motion.action(.ledge)+motion.plant
             let height = 0.48-0.09*jump-0.24*lean-0.17*skid
             let spine = Vector(0.045*twist,height,(0.28+jump*0.12+0.19*lean-0.61*skid)*(1-spread)+0.046*spread)
-            let back = curl(spine,V(0,0.38,0.33))
+            var back = curl(spine,V(0,0.38,0.33))
+            if let hold = motion.transfer { back += (hold.chest-back)*hold.weight }
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
             let shoulder = curl(V(0.193,0.034*twist,-0.092*gait),V(0.188,0.096*lead,0.083*lead))
