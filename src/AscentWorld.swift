@@ -14,6 +14,7 @@ extension Ascent {
             stairs()
             runner()
             city()
+            flock()
         }
 
         func camera(_ aspect: Float) -> View {
@@ -213,6 +214,37 @@ extension Ascent {
                         let b = p + Vector(-sign*17,17,21)
                         cable(a,b,5.4,0.045)
                         cable(a+up*0.65,b+up*0.42,5.4,0.036)
+                    }
+                }
+            }
+        }
+
+        // Flocks wheel out of the lift shafts. Birds in the same group
+        // share a trajectory but bank and beat their wings independently.
+        func flock() {
+            let index = Int(floor(motion.step/47))
+            for i in index...(index+1) {
+                let middle = Double(i*47+26)
+                let age = Float(motion.step-middle)/4.1
+                let sign: Float = i%2 == 0 ? 1 : -1
+                for j in 0..<52 {
+                    let id = i*53+j
+                    let f = age + (motion.random(id,1)-0.5)*2.3
+                    let x = (f+3.1)*4.8*sign
+                    if abs(x) > 32 { continue }
+                    let arc = sin(f*1.48+2*motion.random(id,9))
+                    let y = 6+2.5*arc+3*motion.random(id,4)
+                    let center = motion.point(middle) + Vector(x,y,motion.random(id,2)*4)
+                    let beat = f*(12+motion.random(id,5)*6) + motion.random(id,3)*6
+                    let span = 0.16+0.21*motion.random(id,7)
+                    let axis = simd_normalize(Vector(0.46*sign,0.32*arc,1))*span
+                    let dir = simd_normalize(Vector(sign,0.15*arc,-0.46))*span
+                    bar(center-dir*0.66,center+dir*0.46,span*0.19)
+                    for wing: Float in [-1,1] {
+                        let tip = center + axis*wing + up*(span*sin(beat)*0.61)
+                        let wrist = center + axis*(0.43*wing) + up*(span*(0.19+0.32*sin(beat+0.93)))
+                        bar(center,wrist,span*0.16)
+                        bar(wrist,tip-dir*0.26,span*0.088)
                     }
                 }
             }
