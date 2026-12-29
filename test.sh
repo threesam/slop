@@ -52,8 +52,9 @@ if cmp -s "$tmp/ocean.png" "$tmp/machine.png"; then
 fi
 ./build/slop --worlds --raw 320 180 24 3 45 11 > "$tmp/worlds.bgra"
 test "$(wc -c < "$tmp/worlds.bgra")" -eq $((320 * 180 * 4 * 3))
-# Seed 21 jumps a broken tread just over five seconds into the run.
+# Replay one address in both viewpoints and confirm that the seed changes the built route.
 ./build/slop --ascent --raw 320 180 60 2 5.25 12 > "$tmp/ascent.bgra"
+PIXEL_SEED=73 ./build/slop --ascent --raw 320 180 60 1 5.25 12 > "$tmp/other-route"
 test "$(wc -c < "$tmp/ascent.bgra")" -eq $((320 * 180 * 4 * 2))
 dd if="$tmp/ascent.bgra" of="$tmp/first" bs=$((320 * 180 * 4)) count=1 2>/dev/null
 dd if="$tmp/ascent.bgra" of="$tmp/next" bs=$((320 * 180 * 4)) skip=1 2>/dev/null
@@ -62,13 +63,20 @@ cmp "$tmp/first" "$tmp/replay"
 ./build/slop --ascent-chase --raw 320 180 60 1 5.25 12 > "$tmp/chase"
 test "$(wc -c < "$tmp/chase")" -eq $((320 * 180 * 4))
 if cmp -s "$tmp/first" "$tmp/next" ||
+   cmp -s "$tmp/first" "$tmp/other-route" ||
    cmp -s "$tmp/first" "$tmp/chase" ||
    ./build/slop --ascent --ascent-chase --frame "$tmp/bad.png" 0 12 320x180 2>/dev/null ||
    ./build/slop --ascent --worlds --frame "$tmp/bad.png" 0 12 320x180 2>/dev/null; then
   echo "Ascent motion, viewpoint or scene selection failed" >&2
   exit 1
 fi
-echo "Ascent motion, replay, viewpoints and scene selection passed"
+# A live worker joining during an inversion must draw the very same frame
+# as a cold seek, even after visiting another neighbourhood first.
+printf '0 0\n3504 0\n' | PIXEL_SEED=73 ./build/slop --ascent --driven --raw 320 180 60 0 0 now > "$tmp/inversion"
+tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
+PIXEL_SEED=73 ./build/slop --ascent --raw 320 180 60 1 58.4 12 > "$tmp/cold"
+cmp "$tmp/cold" "$tmp/joined"
+echo "Ascent motion, seeds, replay, late joins, viewpoints and scene selection passed"
 ./build/slop --fireside-portrait --frame "$tmp/talk.png" 7 17 640x360
 ./build/slop --fireside-portrait --frame "$tmp/reply.png" 10 17 640x360
 ./build/slop --frame "$tmp/elf.png" 7 17 640x360
