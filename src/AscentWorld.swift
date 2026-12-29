@@ -1,0 +1,221 @@
+import Foundation
+import simd
+
+extension Ascent {
+    final class Flight {
+        let motion: AscentMotion
+        let east = Vector(1,0,0), up = Vector(0,1,0), north = Vector(0,0,1)
+        var blocks = [Solid](), rounded = [Solid]()
+
+        init(_ t: Double, _ seed: UInt64) {
+            motion = AscentMotion(t, seed)
+            blocks.reserveCapacity(2400)
+            rounded.reserveCapacity(72)
+            stairs()
+            runner()
+            city()
+        }
+
+        func camera(_ aspect: Float) -> View {
+            let yaw = Float(sin(motion.time*0.51 + motion.phase)), sway = Float(sin(motion.time*0.81))
+            let eye = Vector(1.16*yaw + 0.20*sway,
+                             0.52 + 0.16*sway + Float(cos(motion.step*2*Double.pi)) * 0.013 + motion.lift*0.32,
+                             -4.52 + 0.41*Float(sin(motion.time*0.36)))
+            let look = Vector(Float(motion.bend(motion.step+4)-motion.bend(motion.step))*0.28, 1.70 + 0.12*sway, 0)
+            let forward = simd_normalize(look-eye)
+            let right = simd_normalize(simd_cross(up + east*(0.026*yaw), forward))
+            let lens: Float = 1.74 * min(1, sqrt(aspect*1.3))
+            let light = Vector(0.139*Float(cos(0.125*motion.time + motion.phase)), 0.575 + 0.03*Float(cos(motion.time*0.27)), 1)
+            let sun = simd_normalize(light)
+            return View(eye: Row(eye,Float(motion.time.truncatingRemainder(dividingBy: 4096))),
+                        right: Row(right,lens/aspect), up: Row(simd_cross(forward,right),lens),
+                        forward: Row(forward,Float(motion.phase)), light: Row(sun,Float(sin(motion.time*0.17))), size: .zero)
+        }
+
+        // The fourth components hold the material, taper, shape and variation.
+        func box(_ center: Vector, _ size: Vector, _ material: Float, _ tone: Float = 1,
+                 x: Vector? = nil, y: Vector? = nil, z: Vector? = nil) {
+            let half = size * 0.5
+            blocks.append(Solid(center: Row(center,material), x: Row((x ?? east)*half.x,1),
+                                y: Row((y ?? up)*half.y,0), z: Row((z ?? north)*half.z,tone),
+                                surface: Row(half,0)))
+        }
+
+        func axes(_ axis: Vector) -> (Vector,Vector) {
+            let a = simd_normalize(simd_cross(axis, abs(axis.z) < 0.64 ? north : up))
+            return (a,simd_cross(a,axis))
+        }
+
+        func bar(_ a: Vector, _ b: Vector, _ width: Float, _ material: Float = 0, _ tone: Float = 1) {
+            let v = b - a, length = simd_length(v)
+            guard length > 0.0001 else { return }
+            let y = v/length, (x,z) = axes(y)
+            box((a+b)/2, Vector(width,length,width), material, tone, x: x, y: y, z: z)
+        }
+
+        func cloth(_ a: Vector, _ b: Vector, _ radius: Float, _ end: Float,
+                   _ material: Float, _ tone: Float = 1, flat: Float = 1) {
+            let v = b - a, length = simd_length(v), axis = v/length
+            let (x,z) = axes(axis)
+            rounded.append(Solid(center: Row((a+b)*0.5,material), x: Row(x*radius,end/radius),
+                                 y: Row(v*0.5,1), z: Row(z*(radius*flat),tone),
+                                 surface: Row(radius,length*0.5,radius*flat,0)))
+        }
+
+        func runner() {
+            let beat = motion.beat, gait = sin(beat), twist = cos(beat)
+            let jump = motion.lift/0.215, pelvis = motion.pelvis
+            let neck = pelvis + Vector(0.045*twist,0.48-0.09*jump,0.28+jump*0.12)
+            let back = neck - pelvis
+            let hip = motion.hip
+            let shoulder = Vector(0.193,0.034*twist,-0.092*gait)
+            // 3 is fabric in shadow, 4 is the dyed oilskin, 5 is retroreflective trim.
+            cloth(pelvis-hip, pelvis+hip, 0.115,0.115,3)
+            for i in 0...1 {
+                let sign: Float = i == 0 ? -1 : 1
+                let (root,knee,foot,pitch) = motion.leg(i)
+                cloth(root,knee,0.113,0.079,3,1.4)
+                cloth(knee,foot,0.087,0.053,3,1.25)
+                cloth(foot,foot+(knee-foot)*0.33,0.074,0.084,3,0.74)
+                let toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
+                let sole = foot - Vector(0,0.024,0)
+                cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
+                cloth(sole-toe*0.041-up*0.04,sole+toe*0.184-up*0.04,0.069,0.069,3,1.38,flat:0.38)
+
+                let arm = neck + shoulder*sign
+                let swing = sign * cos(beat + 0.79)
+                let elbow = arm + simd_normalize(Vector(sign*(0.091+0.35*jump), -0.24+0.11*swing*swing+jump*0.11, swing*0.32-0.10))*0.34
+                let hand = elbow + simd_normalize(Vector(-sign*0.115,0.12 + swing*0.32,0.25+swing*0.15))*0.30
+                cloth(arm,elbow,0.106,0.08,4,0.79)
+                cloth(elbow,hand,0.083,0.058,4,0.93)
+                cloth(arm+(elbow-arm)*0.35,arm+(elbow-arm)*0.45,0.099,0.098,5)
+                cloth(hand,hand+(hand-elbow)*0.24,0.063,0.047,3)
+            }
+            let hem = pelvis + up*0.056 - north*0.053
+            cloth(hem,neck,0.188,0.225,4,1,flat:0.74)
+            cloth(hem-up*0.023,hem+up*0.039,0.199,0.196,4,0.76,flat:0.83)
+            cloth(neck,neck+Vector(0,0.105,0.045),0.17,0.136,4,0.78)
+            let hood = neck + Vector(0,0.165,0.096)
+            cloth(hood-up*0.05,hood+up*0.081+north*0.043,0.144,0.12,3,1.28,flat:1.06)
+            cloth(hood+up*0.074,hood+up*0.086+north*0.13,0.114,0.111,3,1.18,flat:0.64)
+            let pack = pelvis + back*0.64 - north*0.176
+            cloth(pack-back*0.23,pack+back*0.20,0.145,0.151,3,1.45,flat:0.62)
+            for s: Float in [-1,1] {
+                let strap = east*(0.10*s)
+                bar(pack+strap-back*0.23-north*0.068,pack+strap+back*0.18-north*0.068,0.026,3)
+            }
+            let lamp = pack + back*0.14 - north*0.097
+            bar(lamp-east*0.054,lamp+east*0.054,0.024,2)
+            // Wind pulls two loose ends away from the pack.
+            for j in 0...1 {
+                var a = neck - east*0.135
+                for k in 1...9 {
+                    let f = Float(k)/9
+                    let wave = Float((motion.time*9.8).truncatingRemainder(dividingBy: 2*Double.pi))-f*6+Float(j)
+                    let drift = Vector(-0.14 - f*(0.46 + 0.13*sin(wave)),-f*(0.28+0.10*sin(wave+0.7)),-f*0.76)
+                    let b = neck + drift*(1-Float(j)*0.32)
+                    bar(a,b,(1-0.6*f)*0.054,4,1.46)
+                    a = b
+                }
+            }
+        }
+
+        func cable(_ a: Vector, _ b: Vector, _ sag: Float, _ radius: Float) {
+            var last = a
+            for i in 1...12 {
+                let s = Float(i)/12
+                let next = a + (b-a)*s - up*(4*s*(1-s)*sag)
+                bar(last,next,radius)
+                last = next
+            }
+        }
+
+        func stairs() {
+            for i in (motion.base-9)...(motion.base+127) {
+                let p = motion.point(Double(i))
+                let width = 3.26 + 0.53*Float(sin(Double(i)*0.184)) + 0.21*motion.random(i,2)
+                let variation = 0.65 + 0.42*motion.random(i,3)
+                if motion.gap(i) {
+                    // Broken stringers hang below a jump. Nothing covers the opening.
+                    for j in 0...6 {
+                        let a = p + Vector((motion.random(i,j)-0.5)*width,-1.1-motion.random(i,j+1)*2,0)
+                        bar(a,a+Vector(0,-2*motion.random(i,j+4),-0.27),0.045)
+                    }
+                    continue
+                }
+                box(p-up*0.16,Vector(width,0.32,motion.run),1,variation)
+                if i > motion.base+96 { continue }
+                let edge = p - north*(motion.run*0.5)
+                box(edge-up*0.022,Vector(width+0.024,0.044,0.047),6,variation)
+                for s: Float in [-1,1] {
+                    let end = p + east*(s*(width*0.5-0.055))
+                    box(end-up*0.136,Vector(0.135,0.31,motion.run+0.004),6)
+                    if i%4 == 0 {
+                        let tip = end + up*0.25
+                        bar(end,tip,0.087)
+                        box(tip,Vector(0.074,0.089,0.074),2,0.62)
+                    }
+                    if i%11 == 0 {
+                        let depth = 4+motion.random(i,4)*12
+                        bar(end-up*0.22,end-up*depth,0.19)
+                        bar(end-up*3.7,p-Vector(0,1.22,2.1),0.14)
+                    }
+                }
+                if i%13 == 5 {
+                    let side: Float = motion.random(i,5) > 0.5 ? -1 : 1
+                    let root = p + east*(width*0.5*side)
+                    let post = root + up*(1.6+3.9*motion.random(i,10))
+                    bar(root-up,post,0.098)
+                    bar(post-east*0.28,post+east*0.28,0.071)
+                    for s: Float in [-1,1] {
+                        let a = post + east*(s*0.20)
+                        cable(a,a+Vector(19*side,8+4*s,5),5+s*0.21,0.018)
+                    }
+                }
+            }
+        }
+
+        func city() {
+            let station = Int(floor(motion.step/17))
+            for i in (station-2)...(station+10) {
+                let s = Double(i*17)
+                let p = motion.point(s)
+                for j in 0...1 {
+                    let key = 2*i+j
+                    let sign: Float = j == 0 ? -1 : 1
+                    let open = (i+2) % 10 < 6
+                    let near = (open ? 14.6 : 5.2) + 6*motion.random(key,1)
+                    let tower = p + east*(sign*(near+3.8))
+                    let w = 3.8+3.5*motion.random(key,5)
+                    let top = tower + up*((open ? 9 : 30)*motion.random(key,11)-5)
+                    box(top-up*32,Vector(w,64,5.4),7)
+                    for n in 0..<5 {
+                        let g = motion.random(key,n+7)
+                        let a = top + Vector((g-0.5)*w,0,-2.32)
+                        bar(a-up*30,a+up*(g*8+1),0.06+0.38*g)
+                        if n%2 == 0 { box(a+up*(g*8+1),Vector(repeating:0.145),2) }
+                        box(top-up*(Float(n)*2.9+0.95),Vector(w+0.35,0.22,5.75),0)
+                    }
+                    let t = Float((motion.time*0.54).truncatingRemainder(dividingBy: Double.pi*2))
+                    let shift = sin(t+6*motion.random(key,7))
+                    let lift = p + Vector(sign*near,shift*9,3.5)
+                    box(lift,Vector(1.78,5.6,2.10),7)
+                    for lane: Float in [-0.66,0.66] {
+                        let guide = lift + east*lane
+                        bar(guide-up*45,guide+up*58,0.056)
+                    }
+                    for y: Float in [-2.7,-2.35,2.35,2.7] {
+                        box(lift+up*y,Vector(1.91,0.19,2.22),0)
+                    }
+                    box(lift + Vector(0,2.0,-1.062),Vector(1.34,0.08,0.06),2)
+                    if !open && j == 0 {
+                        let a = tower + Vector(0,9,-3)
+                        let b = p + Vector(-sign*17,17,21)
+                        cable(a,b,5.4,0.045)
+                        cable(a+up*0.65,b+up*0.42,5.4,0.036)
+                    }
+                }
+            }
+        }
+    }
+}

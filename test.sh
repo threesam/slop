@@ -50,6 +50,19 @@ if cmp -s "$tmp/ocean.png" "$tmp/machine.png"; then
 fi
 ./build/slop --worlds --raw 320 180 24 3 45 11 > "$tmp/worlds.bgra"
 test "$(wc -c < "$tmp/worlds.bgra")" -eq $((320 * 180 * 4 * 3))
+# Seed 21 jumps a broken tread just over five seconds into the run.
+./build/slop --ascent --raw 320 180 60 2 5.25 12 > "$tmp/ascent.bgra"
+test "$(wc -c < "$tmp/ascent.bgra")" -eq $((320 * 180 * 4 * 2))
+dd if="$tmp/ascent.bgra" of="$tmp/first" bs=$((320 * 180 * 4)) count=1 2>/dev/null
+dd if="$tmp/ascent.bgra" of="$tmp/next" bs=$((320 * 180 * 4)) skip=1 2>/dev/null
+./build/slop --ascent --raw 320 180 60 1 5.25 12 > "$tmp/replay"
+cmp "$tmp/first" "$tmp/replay"
+if cmp -s "$tmp/first" "$tmp/next" ||
+   ./build/slop --ascent --worlds --frame "$tmp/bad.png" 0 12 320x180 2>/dev/null; then
+  echo "Ascent motion or scene selection failed" >&2
+  exit 1
+fi
+echo "Ascent motion, replay and scene selection passed"
 ./build/slop --fireside-portrait --frame "$tmp/talk.png" 7 17 640x360
 ./build/slop --fireside-portrait --frame "$tmp/reply.png" 10 17 640x360
 ./build/slop --frame "$tmp/elf.png" 7 17 640x360

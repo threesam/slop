@@ -1,12 +1,13 @@
 # slop
 
-Three procedural scenes for macOS. Each runs offline and in silence.
+Four procedural scenes for macOS. Each runs offline and in silence.
 
 | Scene | Run after building |
 | --- | --- |
 | [Christmas Forest](#take-a-walk) | `./build/slop` |
 | [Library Fall](#library-fall) | `./build/slop --library` |
 | [Three Worlds](#three-worlds) | `./build/slop --worlds` |
+| [Ascent](#ascent) | `./build/slop --ascent` |
 
 The forest trail keeps growing as you follow it. Snow deepens up the mountain, deer step out of your way, and a bend in the path might lead to a frozen creek or a couple of bears fishing.
 
@@ -117,6 +118,17 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 ```
 
 [StairWorld.swift](src/StairWorld.swift) generates the route, the moving junctions and the creatures. [StairShaders.swift](src/StairShaders.swift) draws the surfaces, clouds and electrical signals.
+
+## Ascent
+
+Follow a courier up a broken staircase in a rainstorm. The camera stays low behind the runner as the route bends between counterweights and a giant aperture sweeps a beam through the clouds. The climb runs on its own. The runner plants a boot on each tread and jumps the gaps.
+
+```sh
+./build/slop --ascent
+PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 2 12 1600x900
+```
+
+The seed sets the route, weather pattern and missing treads. The storm has its own light, independent of the forest clock. Use **Space** to pause and **Esc** to quit.
 
 ## A fireside mod
 
