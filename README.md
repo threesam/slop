@@ -130,7 +130,9 @@ Follow a courier up a broken staircase in a rainstorm. The camera stays low behi
 PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 5.62 12 1600x900
 ```
 
-The seed sets the route, weather pattern and missing treads. The storm has its own light, independent of the forest clock. Use **Space** to pause and **Esc** to quit.
+The seed sets the route, cloud cover and missing treads. The storm has its own light, independent of the forest clock. Use **Space** to pause and **Esc** to quit.
+
+To change the machinery, edit the rotating rings in `collar` or the articulated cranes in `gantry` in [AscentWorld.swift](src/AscentWorld.swift). [AscentMotion.swift](src/AscentMotion.swift) controls the stride, foot placement and jumps.
 
 ## A fireside mod
 

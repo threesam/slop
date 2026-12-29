@@ -16,6 +16,7 @@ extension Ascent {
             city()
             let station = Int(floor(motion.step/17))
             for i in (station-1)...(station+7) {
+                if i%7 == 4 { gantry(i) }
                 if i%7 == 2 { collar(i) }
             }
             spray()
@@ -298,6 +299,41 @@ extension Ascent {
                         box(p-out*0.63-north*0.53,Vector(0.41,0.15,0.16),2,x:tangent,y:out)
                     }
                 }
+            }
+        }
+
+        func gantry(_ i: Int) {
+            let p = motion.point(Double(i*17)) + up*(14+4*motion.random(i,5))
+            let reach = sin(Float(motion.time.truncatingRemainder(dividingBy: 12)*Double.pi/6)+motion.random(i,7)*5)
+            box(p,Vector(42,0.92,2.55),7)
+            for j in -7...7 {
+                let a = p + east*(Float(j)*2.4)
+                let b = a + up*2.1
+                bar(a,b,0.11)
+                bar(a,b+east*2.4,0.13)
+                box(b,Vector(2.51,0.22,1.02),0)
+            }
+            // A pair of jointed salvage cranes fold and uncurl over the route.
+            for s: Float in [-1,1] {
+                let pin = p + Vector(s*7,0,-0.43)
+                let joint = pin + Vector(s*2.4,-5,-1.4)
+                let pitch = 0.21+reach*0.47
+                let tip = joint + Vector(-s*6.25*cos(pitch),-6.25*sin(pitch),2.60)
+                bar(pin,joint,1.24,7)
+                bar(joint,tip,0.81,7)
+                bar(pin-north*0.92,joint-north*0.92,0.37,6)
+                bar(joint-up*0.62,tip-up*0.62,0.24,6)
+                box(joint,Vector(2.4,2.14,2.7),0)
+                for n in 0...4 {
+                    let a = tip + north*(Float(n)-2)*0.51
+                    let angle = 0.71+0.57*reach
+                    let b = a + Vector(-s*1.28*sin(angle),-1.28*cos(angle),0.1)
+                    let c = b + Vector(-s*cos(pitch),sin(pitch),0)
+                    bar(a,b,0.19)
+                    bar(b,c,0.13)
+                    box(c,Vector(repeating:0.12),2)
+                }
+                box(joint-north*1.36,Vector(1.46,0.075,0.06),2)
             }
         }
     }
