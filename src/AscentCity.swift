@@ -16,10 +16,6 @@ extension Ascent.Flight {
             let joined = fork && abs(s.path[k].p.x-s.bypass[k].p.x) < 2.55 && abs(s.path[k].p.y-s.bypass[k].p.y) < 1
             if s.gap(k) {
                 if fork { slab(s.bypass,k,index,parcel.origin,2.68,false) }
-                for j in 0...6 {
-                    let a = p + V((motion.random(index,j)-0.5)*s.width,-1.1-motion.random(index,j+1)*2,0)
-                    bar(a,a+V(0,-2*motion.random(index,j+4),-0.27),0.045)
-                }
                 continue
             }
             if joined {
@@ -54,6 +50,16 @@ extension Ascent.Flight {
         for end in [-1,1] {
             let step = s.path[crossing.center+end*crossing.span]
             let edge = parcel.origin+step.p-step.forward*(Float(end)*0.30)
+            // Anchor bent reinforcing rods below the broken edge. Local
+            // down points away from the runner even on an inverted flight.
+            let key = s.start+crossing.center+end
+            for j in 0..<6 {
+                let side = (motion.random(key,j)-0.5)*s.width*0.85
+                let root = edge+step.right*side-step.up*0.22
+                let bend = root-step.forward*(Float(end)*(0.15+motion.random(key,j+8)*0.29))
+                bar(root,bend,0.044,6)
+                bar(bend,bend-step.up*(0.21+0.86*motion.random(key,j+16)),0.037)
+            }
             for i in -2...2 {
                 let strip = edge+step.right*(Float(i)*0.39)+step.up*0.006
                 box(strip,V(0.28,0.013,0.061),2,0.56,x:step.right,y:step.up,z:step.forward)

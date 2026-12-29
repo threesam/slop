@@ -17,7 +17,10 @@ extension Ascent.Flight {
             for offset: Float in [-1,1] {
                 let guide = center+east*(offset*2.03)
                 bar(guide-up*38,guide+up*40,0.13,6)
-                wheel(center+up*(offset*10+3),east,north,radius+3.3,56,0,0.76)
+                // The approach and exit are tangent to the helix and cross
+                // each rim. Clear both straight runs even on taller spirals.
+                let rim = offset < 0 ? a.y-7 : parcel.origin.y+s.path[s.exit].p.y+7
+                wheel(V(center.x,rim,center.z),east,north,radius+3.3,56,0,0.76)
             }
             for i in stride(from:s.entry,to:s.exit,by:8) {
                 let tread = s.path[i]

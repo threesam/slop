@@ -14,6 +14,8 @@ swiftc src/AscentRoute.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-
 "$tmp/ascent-route-tests"
 swiftc src/AscentRoute.swift src/AscentMotion.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
 "$tmp/ascent-tests"
+swiftc -O -j 4 src/Ascent*.swift tests/AscentClearanceTests.swift -o "$tmp/ascent-clearance"
+"$tmp/ascent-clearance"
 ./build/slop --check-schedule show.example.json
 if ./build/slop --check-schedule /dev/null 2>/dev/null; then
   echo "Non-file schedule accepted" >&2
