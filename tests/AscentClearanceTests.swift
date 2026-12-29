@@ -96,6 +96,24 @@ struct AscentClearanceTests {
                             let grip = s.anchor(c)
                             let offset = grip.local(local-grip.p)
                             precondition(simd_length(offset) < 0.30)
+                            if let turn = h.corner {
+                                let line = turn.line
+                                let approach = s.path[line.start]
+                                let finger = line.orient(approach.local(simd_normalize(xyz(palms[i].y))))
+                                let wrist = line.orient(offset)
+                                precondition(abs(wrist.y-0.041) < 0.0001)
+                                if side == line.side {
+                                    precondition(wrist.z < 0 && wrist.x < 0 && finger.x > 0.999)
+                                } else {
+                                    precondition(wrist.x > 0 && wrist.z > 0 && finger.z < -0.999)
+                                }
+                                // Extend the fingers onto a real cap, with
+                                // empty space on the outside of each face.
+                                let cap = grip.p-scene.motion.road.frame.p+approach.world(line.orient(wrist+finger*0.13))
+                                precondition(scene.blocks.contains { obstructs(cap,$0) })
+                                let free = cap-approach.world(line.orient(finger*0.26))
+                                precondition(!scene.blocks.contains { obstructs(free,$0) })
+                            }
                             if let fixed = pins[side] { precondition(simd_distance(local,fixed) < 0.00005) }
                             pins[side] = local
                         }
@@ -105,8 +123,28 @@ struct AscentClearanceTests {
                 grips.insert(c.move)
             }
         }
-        precondition(grips == [.swing,.mantle] && stagger > 15)
+        precondition(grips == [.swing,.mantle,.corner] && stagger > 15)
         print("Ascent staggered grips, fixed palms and camera clearance passed in both views")
+
+        // A curved verge, an inside house and a lower factory truss used
+        // to intrude on different parts of the turn, including the chase.
+        for (seed,id) in [(UInt64(73),0),(73,2),(0,7),(149,1),(73,10)] {
+            let route = AscentRoute(seed)
+            let s = AscentSection(route.seed,id)
+            let c = s.corner!
+            let a = AscentMotion.seconds(at:s.start+c.start-3,seed:route.seed)
+            let b = AscentMotion.seconds(at:s.start+c.end+3,seed:route.seed)
+            for tick in Int(60*a)...Int(60*b) {
+                for pov in [true,false] {
+                    let scene = Ascent.Flight(Double(tick)/60,route,firstPerson:pov)
+                    let camera = scene.camera(1.6)
+                    precondition(simd_length(xyz(camera.forward)) > 0.999)
+                    precondition(!scene.blocks.contains { obstructs(xyz(camera.eye),$0) },
+                                 "corner camera blocked at seed \(seed), tick \(tick)")
+                }
+            }
+        }
+        print("Ascent corner approach, swing and exit clear in both views at 60 Hz")
 
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.

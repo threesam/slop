@@ -1,6 +1,24 @@
 import Foundation
 import simd
 
+extension AscentSection {
+    // A river cut or a factory bay spans the whole turn. Extruding the
+    // surroundings along each handhold would fold the far bank over the
+    // exit and put trusses across the jump.
+    func frontage(_ index: Int) -> AscentPose {
+        guard let c = corner, (c.start...c.end).contains(index) else { return path[index] }
+        let a = path[c.start], b = path[c.end]
+        let t = Float(index-c.start)/Float(c.end-c.start)
+        let d = b.p-a.p
+        return AscentPose(p:a.p+d*t,forward:simd_normalize(AscentVector(d.x,0,d.z)),up:a.up)
+    }
+
+    func atCorner(_ start: Int, _ end: Int) -> Bool {
+        guard let c = corner else { return false }
+        return end >= c.start && start <= c.end
+    }
+}
+
 // Boundaries belong to the seeded street. One side develops before the
 // other. The same limits drive buildings, tree density, lights and paving,
 // so turning around or seeking into a mixed block cannot change a lot.

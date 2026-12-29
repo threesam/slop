@@ -24,7 +24,7 @@ extension Ascent.Flight {
         // The last gantry outside uses the dimensions of the building it
         // meets. The open bays stop before a lift, bend or other set piece.
         let hall = slot == 6 ? s.id+1 : (slot == 9 ? s.id-1 : s.id)
-        let width = 5.2+6.9*motion.random(hall,96)
+        let width = max(s.corner == nil ? 0:8.7,5.2+6.9*motion.random(hall,96))
         let height = 6.4+5.15*motion.random(hall,97)
         let pitch = 4+Int(motion.random(hall,538)*3)
         let first = slot == 6 ? max(s.exit,s.count-5*pitch) : 0
@@ -32,8 +32,8 @@ extension Ascent.Flight {
         let canopy: Float = motion.random(hall,539) < 0.5 ? -1:1
         for k in stride(from:first,to:limit,by:pitch) {
             let next = min(limit,k+pitch)
-            let a = parcel.origin+s.path[k].p
-            let b = parcel.origin+s.path[next].p
+            let a = parcel.origin+s.frontage(k).p
+            let b = parcel.origin+s.frontage(next).p
             let center = (a+b)*0.5
             guard simd_length_squared(center) < 94*94 else { continue }
             guard simd_length_squared(b-a) > 0.0001 else { continue }
@@ -74,7 +74,7 @@ extension Ascent.Flight {
                 let wall = center+side*width
                 bar(post-up*28,post+up*height,0.46,7)
                 bar(post+up*(height-2.9),a+side*(width-2.8)+up*height,0.29,6)
-                bar(post-up*0.59,a-up*0.59,0.22)
+                if !s.atCorner(k,k) { bar(post-up*0.59,a-up*0.59,0.22) }
                 let pipes = side*(width-0.81)
                 for h: Float in [2.18,2.64] {
                     bar(a+pipes+up*h,b+pipes+up*h,0.24,6)

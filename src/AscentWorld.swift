@@ -83,7 +83,7 @@ extension Ascent {
             var target = look
             if let hold = motion.transfer {
                 let center = hold.hips+hold.chest*0.67
-                let follow = center+hold.pivot.world(V(hold.lead*1.62,1.02,-3.44))
+                let follow = hold.corner?.chase(center) ?? center+hold.pivot.world(V(hold.lead*1.62,1.02,-3.44))
                 position += (follow-position)*hold.weight
                 target += (center-target)*hold.weight
             }
@@ -172,12 +172,22 @@ extension Ascent {
                 // The free elbow leads the push out of the catch.
                 let wrist = hold.wrist(side)
                 let lead = side == hold.lead
-                let kick = hold.pivot.world(V(side*0.23,lead ? -0.06:-0.28,lead ? 0.43:0.21))
+                let kick = hold.corner?.arm(side) ?? hold.pivot.world(V(side*0.23,lead ? -0.06:-0.28,lead ? 0.43:0.21))
                 hand += (shoulder+kick-hand)*hold.weight
                 hand += (wrist-hand)*grip
+                var out = hold.pivot.world(V(side,-0.18,-0.43))
+                if let corner = hold.corner {
+                    // Keep the elbow inside the running lane. Lift the
+                    // fingertips over the lip on approach and release.
+                    let clear = corner.origin.world(V(hold.lead*0.34,-0.96,-0.22))
+                    out += (clear-out)*corner.tuckElbow(side)
+                    let arc = up*0.207-corner.gripDirection(side)*0.18
+                    hand += arc*(4*grip*(1-grip))
+                    let length = simd_length(hand-shoulder)
+                    if length > 0.64 { hand = shoulder+(hand-shoulder)*(0.64/length) }
+                }
                 let v = hand-shoulder
                 let axis = simd_normalize(v)
-                let out = hold.pivot.world(V(side,-0.18,-0.43))
                 let pole = simd_normalize(out-axis*simd_dot(axis,out))
                 let depth = sqrt(max(0.001,0.32*0.32-simd_length_squared(v)*0.25))
                 elbow += (shoulder+v*0.50+pole*depth-elbow)*hold.weight
@@ -297,7 +307,10 @@ extension Ascent {
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
             let turn = 0.043*(motion.link?.lean ?? 0)
-            let shoulder = curl(V(0.193,0.034*twist,-0.092*gait+turn),V(0.188,0.096*lead,0.083*lead))
+            var shoulder = curl(V(0.193,0.034*twist,-0.092*gait+turn),V(0.188,0.096*lead,0.083*lead))
+            if let hold = motion.transfer, hold.corner != nil {
+                shoulder += (hold.pivot.right*0.19-shoulder)*hold.weight
+            }
             // 3 is fabric in shadow, 4 is the dyed oilskin, 5 is retroreflective trim.
             cloth(pelvis-hip, pelvis+hip, 0.115,0.115,3)
             for i in 0...1 {
@@ -314,10 +327,29 @@ extension Ascent {
                 cloth(root,knee,0.113,0.079,3,1.4)
                 cloth(knee,foot,0.087,0.053,3,1.25)
                 cloth(foot,foot+(knee-foot)*0.33,0.074,0.084,3,0.74)
-                let toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
-                let sole = foot - Vector(0,0.024,0)
+                var toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
+                var down = -up
+                if let hold = motion.transfer, let corner = hold.corner {
+                    let load = corner.plant(sign).weight
+                    let flat = -corner.origin.right*hold.lead
+                    down = simd_normalize(down*(1-load)+flat*load)
+                    let aim = hold.pivot.world(toe)
+                    toe += (aim-toe)*hold.weight
+                    toe = simd_normalize(toe+(corner.origin.forward-toe)*load)
+                }
+                let sole = foot + down*0.024
                 cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
-                cloth(sole-toe*0.041-up*0.04,sole+toe*0.184-up*0.04,0.069,0.069,3,1.38,flat:0.38)
+                cloth(sole-toe*0.041+down*0.04,sole+toe*0.184+down*0.04,0.069,0.069,3,1.38,flat:0.38)
+                if let corner = motion.transfer?.corner, corner.plant(sign).weight > 0 {
+                    // Rotate both layers of the shoe around its long axis
+                    // so the thin sole, not the toe box, meets the wall.
+                    let across = simd_normalize(simd_cross(toe,down))
+                    let normal = simd_normalize(simd_cross(across,toe))
+                    for i in (rounded.count-2)..<rounded.count {
+                        rounded[i].x = Row(across*rounded[i].surface.x,rounded[i].x.w)
+                        rounded[i].z = Row(normal*rounded[i].surface.z,rounded[i].z.w)
+                    }
+                }
 
                 let arm = neck + shoulder*sign
                 let swing = sign * cos(beat + 0.79)
@@ -357,28 +389,33 @@ extension Ascent {
                 cloth(arm+(elbow-arm)*0.35,arm+(elbow-arm)*0.45,0.099,0.098,5)
                 glove(sign,elbow,hand,east,up,north)
             }
-            let hem = pelvis + up*0.056 - north*0.053
+            let bodyRight: V
+            if let hold = motion.transfer, hold.corner != nil {
+                bodyRight = simd_normalize(east+(hold.pivot.right-east)*hold.weight)
+            } else { bodyRight = east }
+            let bodyFront = simd_cross(bodyRight,up)
+            let hem = pelvis + up*0.056 - bodyFront*0.053
             cloth(hem,neck,0.188,0.225,4,1,flat:0.74)
             cloth(hem-up*0.023,hem+up*0.039,0.199,0.196,4,0.76,flat:0.83)
             // Tuck the chin away from the weight-bearing shoulder.
             let crown = simd_normalize(curl(up,V(-0.87*lead,0.15,0.55)))
-            let face = simd_normalize(simd_cross(east,crown))
+            let face = simd_normalize(simd_cross(bodyRight,crown))
             cloth(neck,neck+crown*0.105+face*0.045,0.17,0.136,4,0.78)
             let chin = neck + V(-0.035*lead,-0.035,-0.055)*tuck
             let hood = chin + crown*0.165 + face*0.096
             cloth(hood-crown*0.05,hood+crown*Float(0.081)+face*Float(0.043),0.144,0.12,3,1.28,flat:1.06)
             cloth(hood+crown*0.074,hood+crown*Float(0.086)+face*Float(0.13),0.114,0.111,3,1.18,flat:0.64)
-            let pack = pelvis + back*0.64 - north*0.176
+            let pack = pelvis + back*0.64 - bodyFront*0.176
             cloth(pack-back*0.23,pack+back*0.20,0.145,0.151,3,1.45,flat:0.62)
             for s: Float in [-1,1] {
-                let strap = pack+east*(0.10*s)-north*Float(0.068)
+                let strap = pack+bodyRight*(0.10*s)-bodyFront*Float(0.068)
                 bar(strap-back*0.23,strap+back*0.18,0.026,3)
             }
-            let lamp = pack + back*0.14 - north*0.097
-            bar(lamp-east*0.054,lamp+east*0.054,0.024,2)
+            let lamp = pack + back*0.14 - bodyFront*0.097
+            bar(lamp-bodyRight*0.054,lamp+bodyRight*0.054,0.024,2)
             // Wind pulls two loose ends away from the pack.
             for j in 0...1 {
-                var a = neck - east*0.135
+                var a = neck - bodyRight*0.135
                 for k in 1...9 {
                     let f = Float(k)/9
                     let wave = Float((motion.time*9.8).truncatingRemainder(dividingBy: 2*Double.pi))-f*6+Float(j)

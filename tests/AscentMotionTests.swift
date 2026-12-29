@@ -63,7 +63,11 @@ struct AscentMotionTests {
                     if abs(run.distance) < 0.025 {
                         moves.insert(crossing.move)
                         precondition(run.gap(run.base))
-                        if crossing.hanging {
+                        if crossing.move == .corner {
+                            let h = run.transfer!
+                            precondition(h.lock(h.lead) > 0.94 && h.lock(-h.lead) == 0)
+                            precondition(h.hips.y < h.pivot.p.y-0.59)
+                        } else if crossing.hanging {
                             let hold = run.transfer!
                             precondition(hold.lock(-1) == 1 && hold.lock(1) == 1)
                             precondition(hold.hips.y < hold.pivot.p.y-0.75)
@@ -136,7 +140,12 @@ struct AscentMotionTests {
                 if let c = run.crossing, c.hanging && run.distance < Float(c.span) {
                     // The aim tracks a real handhold instead of the four
                     // missing treads immediately ahead of the runner.
-                    if let h = run.transfer, (0.275...0.315).contains(h.t) {
+                    if let h = run.transfer, let turn = h.corner {
+                        if (7.8...10.9).contains(turn.step) {
+                            let delta = simd_normalize(h.pivot.p-view.eye)
+                            precondition(simd_dot(delta,view.forward) > 0.80)
+                        }
+                    } else if let h = run.transfer, (0.275...0.315).contains(h.t) {
                         let delta = h.pivot.p-view.eye
                         precondition(simd_dot(simd_normalize(delta),view.forward) > 0.75)
                     }
@@ -204,6 +213,7 @@ struct AscentMotionTests {
         print("Fastest gaze change \(peak) degrees/s")
         precondition(visited.count == AscentSection.Kind.allCases.count)
         checkLink()
+        checkCorners()
         checkFlights()
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
     }
@@ -230,6 +240,59 @@ struct AscentMotionTests {
             last = shift
         }
         print("Ascent weight transfer between a ledge and bar passed")
+    }
+
+    static func checkCorners() {
+        let route = AscentRoute(17543)
+        var directions = Set<Float>()
+        for id in [0,2] {
+            let s = AscentSection(route.seed,id)
+            let c = s.corner!
+            let origin = s.path[c.start]
+            directions.insert(c.side)
+            let start = AscentMotion.seconds(at:s.start+c.start,seed:route.seed)
+            let end = AscentMotion.seconds(at:s.start+c.landing,seed:route.seed)
+            var plants = [Float](), grips = [Int]()
+            var previous: AscentVector?
+            var free = 0, swing: Float = 0
+            for tick in Int(start*144)...Int(end*144) {
+                let m = AscentMotion(Double(tick)/144,route)
+                guard let hold = m.transfer, let turn = hold.corner else { continue }
+                func local(_ p: AscentVector) -> AscentVector {
+                    c.orient(origin.local(m.road.frame.p+m.road.frame.world(p)-origin.p))
+                }
+                var pin: AscentVector?
+                for i in 0...1 {
+                    let side: Float = i == 0 ? -1:1
+                    if turn.plant(side).weight == 1 {
+                        pin = local(m.leg(i).foot)
+                        precondition(abs(pin!.x-AscentCorner.wall-0.091) < 0.0001)
+                        if let previous { precondition(simd_distance(pin!,previous) < 0.0001) }
+                        else { plants.append(side) }
+                    }
+                }
+                previous = pin
+                let lead = hold.lock(c.side) == 1, trailing = hold.lock(-c.side) == 1
+                let contact = (lead ? 1:0)+(trailing ? 2:0)
+                if grips.last != contact { grips.append(contact) }
+                if (5.8...7.6).contains(turn.step) {
+                    precondition(pin == nil && contact == 0 && m.gap(m.base))
+                    free += 1
+                }
+                if (AscentCorner.catchStep...AscentCorner.releaseStep-0.02).contains(turn.step) {
+                    precondition(contact != 0)
+                    let r = local(m.pelvis)-c.lip
+                    precondition((0.45...0.62).contains(hypot(r.x,r.z)) && r.y < -0.78)
+                    let angle = atan2(r.z,-r.x)
+                    precondition(angle >= swing-0.0001)
+                    swing = angle
+                }
+            }
+            precondition(plants == [-c.side,c.side,-c.side])
+            precondition(grips == [0,1,3,2,0] && free > 30 && swing > 1.53)
+        }
+        precondition(directions == [-1,1])
+        print("Three wall plants, free flight, overlapping handoff and quarter-turn swing passed")
     }
 
     static func checkFlights() {

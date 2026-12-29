@@ -69,6 +69,7 @@ struct AscentRouteTests {
         var moves = Set<AscentSection.Crossing.Move>()
         var drops = 0, shoulders = Set<Float>(), approaches = Set<AscentSection.Crossing.Move>()
         var longRuns = 0, movesChecked = 0
+        var turns = Set<Float>(), corners = 0
         for seed in [UInt64(0),21,73,149,42,UInt64.max,1<<43] {
             let route = AscentRoute(seed)
             var lastEvent = -100
@@ -118,7 +119,18 @@ struct AscentRouteTests {
                     if s.kind == .turntable || s.kind == .lift || s.kind == .switchyard {
                         precondition(abs(c.center-s.entry) >= 5 && abs(c.center-s.exit) >= 5)
                     }
-                    if c.move != .leap {
+                    if c.move == .corner {
+                        let line = s.corner!
+                        precondition(takeoff == line.start && landing == line.landing)
+                        let entry = s.path[takeoff]
+                        let exit = s.path[landing]
+                        precondition(simd_distance(exit.forward,entry.right*c.side) < 0.0001)
+                        precondition(simd_distance(entry.local(exit.p-entry.p),line.orient(line.exit)) < 0.0001)
+                        precondition((landing...line.end).allSatisfy { !s.gap($0) })
+                        precondition((takeoff...line.end).allSatisfy { s.path[$0].up == y })
+                        turns.insert(c.side)
+                        corners += 1
+                    } else if c.move != .leap {
                         precondition(s.path[c.center].up.y > 0.998)
                         precondition(simd_dot(s.path[takeoff].forward,s.path[landing].forward) > 0.98)
                     }
@@ -166,9 +178,14 @@ struct AscentRouteTests {
                     }) {
                         // These are time samples through empty space. Check
                         // the scale of the leap independent of its duration.
-                        let width: Float = hold.move == .swing ? 6.25 : 3.28
-                        let rise: Float = hold.move == .swing ? 0.38 : 1.86
-                        precondition(abs(stride*Float(hold.span*2)-hypot(width,rise)) < 0.001)
+                        if hold.move == .corner {
+                            precondition((0.17...0.91).contains(stride))
+                            precondition(simd_dot(a.forward,b.forward) > 0.95)
+                        } else {
+                            let width: Float = hold.move == .swing ? 6.25 : 3.28
+                            let rise: Float = hold.move == .swing ? 0.38 : 1.86
+                            precondition(abs(stride*Float(hold.span*2)-hypot(width,rise)) < 0.001)
+                        }
                     } else { precondition((0.63...1.2).contains(stride)) }
                     precondition(simd_dot(a.up,b.up) > 0.96)
                 }
@@ -231,6 +248,8 @@ struct AscentRouteTests {
         }
         precondition(sightings.contains(.switchyard) && sightings.contains(.factory))
         precondition(moves.count == AscentSection.Crossing.Move.allCases.count)
+        precondition(turns.count == 2 && corners > 70 && corners*10 < movesChecked)
+        print("\(corners) connected corner swings turning both ways")
         precondition(shoulders.count == 2 && approaches == [.wall,.leap])
         precondition(drops*12 > movesChecked && drops*5 < movesChecked)
         print("\(drops) drops with clear runouts")

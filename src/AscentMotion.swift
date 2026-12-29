@@ -316,7 +316,11 @@ struct AscentMotion {
         if let transfer { return hips+(transfer.hips-hips)*transfer.weight }
         return hips + (Vector(0,0.46,-0.15)-hips)*(roll?.tuck ?? 0)
     }
-    var hip: Vector { Vector(0.103,0,0.048*sin(beat)*(1-(roll?.tuck ?? 0))) }
+    var hip: Vector {
+        let base = Vector(0.103,0,0.048*sin(beat)*(1-(roll?.tuck ?? 0)))
+        guard let hold = transfer, hold.corner != nil else { return base }
+        return base+(hold.pivot.right*0.103-base)*hold.weight
+    }
 
     struct Gaze {
         let eye, forward, right: Vector
@@ -371,7 +375,10 @@ struct AscentMotion {
         let root = pelvis + hip*sign
         let (foot,pitch) = ankle(side)
         let v = foot-root, dir = simd_normalize(v)
-        let plane = Vector(0.14*sign,0,1)
+        var plane = Vector(0.14*sign,0,1)
+        if let hold = transfer, hold.corner != nil {
+            plane += (hold.pivot.world(plane)-plane)*hold.weight
+        }
         let pole = simd_normalize(plane - dir*simd_dot(plane,dir))
         let reach = max(Float(0),0.46*0.46-simd_length_squared(v)*0.25)
         let knee = root + v*0.5 + pole*sqrt(reach)

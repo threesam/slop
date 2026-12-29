@@ -87,14 +87,15 @@ struct AscentSection {
     // Coordinates are local tread numbers. The launch and landing are
     // intact steps. The intervening space belongs to the manoeuvre.
     struct Crossing {
-        enum Move: CaseIterable { case leap, vault, wall, swing, mantle }
+        enum Move: CaseIterable { case leap, vault, wall, swing, mantle, corner }
         let center: Int
         let move: Move
         let side: Float
         var drop = false
         var lowGravity = false
-        var hanging: Bool { move == .swing || move == .mantle }
+        var hanging: Bool { move == .swing || move == .mantle || move == .corner }
         var span: Int {
+            if move == .corner { return AscentCorner.span }
             if move == .mantle { return 6 }
             if move == .swing || lowGravity { return 5 }
             return move == .wall || drop ? 3 : 2
@@ -107,6 +108,7 @@ struct AscentSection {
         static let wallX: Float = 1.23
     }
     private(set) var crossings = [Crossing]()
+    private(set) var corner: AscentCorner?
     static let runout = 6
     var drop: Crossing? { crossings.first { $0.drop } }
     var reentry: Bool { id > 0 && Self.slot(id) == 0 }
@@ -270,6 +272,7 @@ struct AscentSection {
             planCrossings(seed)
             if !reentry { planDrop(seed) }
             planHolds(seed)
+            planCorner(seed)
             if kind == .trail && Self.slot(id) > 0 { street.subdivide(path,start,seed) }
         }
         var xs = (path+bypass).map { $0.p.x }
@@ -294,6 +297,50 @@ struct AscentSection {
                                           side:j%2 == 0 ? sign:-sign,lowGravity:true))
             }
         }
+    }
+
+    // Trade an ordinary crossing for a wall-to-ledge line. Reserve the
+    // entire runout before bending the track. A paired grip, roll, gate
+    // or piece of moving machinery must never be displaced by the turn.
+    private mutating func planCorner(_ seed: AscentSeed) {
+        guard kind == .trail || (kind == .factory && zone == .interior) ||
+              (kind == .viaduct && !encounter) else { return }
+        let slot = Self.slot(id)
+        if slot != 0 && seed.draw(id,550) > 0.59 { return }
+        let span = AscentCorner.span
+        let length = 2*span+AscentCorner.runout
+        var best: (index: Int, last: Int, launch: Int, score: Float)?
+        for (i,c) in crossings.enumerated() where !c.hanging && !c.drop {
+            let previous = i > 0 ? crossings[i-1] : nil
+            let first = max(reentry ? Self.runout+6 : 6,
+                            (previous?.landing ?? 0)+(previous?.drop == true ? Self.runout+3:6))
+            let lower = max(first,c.center-span-6)
+            let upper = min(count-length,c.center-span+6)
+            if lower > upper { continue }
+            for k in lower...upper {
+                if obstacle != .none && (k-7...k+length+5).contains(hurdle) { continue }
+                var last = i
+                if i+1 < crossings.count && crossings[i+1].missing.lowerBound-1 < k+length {
+                    let other = crossings[i+1]
+                    if quiet || other.hanging || other.drop { continue }
+                    last += 1
+                }
+                if last+1 < crossings.count && crossings[last+1].missing.lowerBound-1 < k+length { continue }
+                let cost = Float(last-i)*2+Float(abs(k+span-c.center))*0.09
+                let score = seed.draw(start+c.center,551)+(c.move == .wall ? 0.45:0)-cost
+                if best == nil || score > best!.score { best = (i,last,k,score) }
+            }
+        }
+        guard let best else { return }
+        let k = best.launch
+        let bend = simd_dot(path[k].right,path[k+length].forward)
+        let side: Float = abs(bend) > 0.16 ? (bend > 0 ? 1:-1) : crossings[best.index].side
+        let lip = AscentVector(1.3+0.28*seed.draw(id,552),2.26+0.16*seed.draw(id,553),6+0.24*seed.draw(id,554))
+        let line = AscentCorner(start:k,side:side,lip:lip)
+        line.bend(&path)
+        corner = line
+        let move = Crossing(center:k+span,move:.corner,side:side)
+        crossings.replaceSubrange(best.index...best.last,with:[move])
     }
 
     // A hand transfer needs room on both sides. Prefer pairs that can

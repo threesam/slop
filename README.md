@@ -135,6 +135,8 @@ Some long jumps and wall runs drop onto a lower deck with six level strides befo
 
 The route also reserves space for a bar swing or a cat leap onto a ledge. The lead hand catches first. The hips swing under a bar before release, or the feet brace on the wall while the chest comes up over the edge. In a linked pair the runner has six to eight strides to recover, shift weight and reach with the opposite hand. [AscentTransfer.swift](src/AscentTransfer.swift) shares grip positions with the scenery and both cameras. [AscentHands.swift](src/AscentHands.swift) sets wrist rotation, thumb opposition and the bend at each finger joint.
 
+Where the route has room to turn, the runner can take three steps along a wall and kick across the gap. One hand catches the ledge, the other reaches around the corner and the runner swings onto stairs heading 90° away from the approach. [AscentCorner.swift](src/AscentCorner.swift) places the wall, both grip faces and the new flight. [AscentCornerMotion.swift](src/AscentCornerMotion.swift) moves the runner and both cameras around those fixed points.
+
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 
 ```sh
@@ -149,9 +151,11 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | --- | ---: | --- |
 | 21 | 1.91 | A vault over timber |
 | 42 | 2.85–4.21 | A left shoulder roll off the wall |
+| 17543 | 7.84–11.13 | A run up the right wall and a left swing around a timber ledge |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
 | 21 | 28.50–35.34 | A cat leap and pull-up leading into a bar swing |
 | 21 | 43 | Hillside houses and utility poles |
+| 17543 | 46.57–49.42 | A run along the left wall and a right swing toward the houses |
 | 21 | 60 | The shopping strip at sundown |
 | 42 | 81.66 | A courier on the other fork |
 | 21 | 101.56 | A walking foundry crossing the skyline |

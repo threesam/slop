@@ -51,6 +51,10 @@ extension Ascent.Flight {
         let p = parcel.origin + middle.p
         guard simd_length_squared(p) < 64*64 else { return }
         let x = middle.right, y = middle.up, z = middle.forward
+        if crossing.move == .corner, let line = s.corner {
+            cornerWalls(parcel,line)
+            return
+        }
         if crossing.hanging {
             let hold = s.anchor(crossing)
             let grip = parcel.origin+hold.p
@@ -78,7 +82,7 @@ extension Ascent.Flight {
         }
         if s.zone == .forest {
             switch crossing.move {
-            case .leap, .swing, .mantle: break
+            case .leap, .swing, .mantle, .corner: break
             case .vault:
                 let rail = p+y*(AscentSection.Crossing.railHeight-0.09)
                 box(rail,V(s.width,0.18,0.22),10,x:x,y:y,z:z)
@@ -112,7 +116,7 @@ extension Ascent.Flight {
             }
         }
         switch crossing.move {
-        case .leap, .swing, .mantle: break
+        case .leap, .swing, .mantle, .corner: break
         case .vault:
             let rail = p+y*AscentSection.Crossing.railHeight
             let half = s.width*0.43
@@ -143,6 +147,51 @@ extension Ascent.Flight {
                 }
                 bar(seam+out*0.27-y*4,seam+out*0.27+y*3,0.26,7)
             }
+        }
+    }
+
+    private func cornerWalls(_ parcel: Parcel, _ line: AscentCorner) {
+        let s = parcel.section
+        let entry = s.path[line.start]
+        let base = parcel.origin+entry.p
+        let x = entry.right*line.side, z = entry.forward
+        let forest = s.zone == .forest
+        let body: Float = forest ? 13:14, trim: Float = forest ? 10:6
+        func block(_ p: V, _ scale: V, _ material: Float, _ tone: Float = 1) {
+            box(base+entry.world(line.orient(p)),scale,material,tone,x:entry.right,z:z)
+        }
+
+        // A flush running face with the supports behind the contact plane.
+        let wall = AscentCorner.wall
+        block(V(wall-0.48,-1.90,2.55),V(0.96,10.2,3.92),body)
+        block(V(wall-0.52,3.26,2.55),V(1.17,0.14,4.03),forest ? 12:trim)
+        for j in 0...3 {
+            let along = 0.69+1.22*Float(j)
+            block(V(wall-1.0,-1.9,along),V(0.27,10.28,0.21),trim)
+            block(V(wall+0.003,1.65,along),V(0.011,3.07,0.023),trim,0.64)
+        }
+        for tick: Float in [2,3.5,5] {
+            let boot = AscentCorner.wallPlant(tick)
+            block(V(wall,boot.y-0.15,boot.z),V(0.015,0.043,0.46),forest ? 10:5,1.32)
+        }
+        // The two lips meet at one exposed corner. Leave space underneath
+        // the overhang for the boots and beyond it for the outgoing flight.
+        let lip = line.lip
+        block(lip+V(1.02,-4.59,-1.19),V(1.74,8.88,2.08),body)
+        block(lip+V(1.00,-0.09,-1.18),V(2,0.18,2.36),trim,1.24)
+        block(lip+V(0,-0.079,-0.69),V(0.014,0.043,1.38),5)
+        block(lip+V(0.67,-0.079,0),V(1.34,0.043,0.014),5)
+        for i in 0...2 {
+            let n = Float(i)*0.77+0.34
+            block(lip+V(n,-1.96,-0.13),V(0.12,3.55,0.12),trim)
+            block(lip+V(0.13,-1.96,-n),V(0.12,3.55,0.12),trim)
+        }
+        let exit = base+entry.world(line.orient(line.exit))
+        for side: Float in [-1,1] {
+            let post = exit+z*(side*1.11)-up*0.23
+            bar(post,post-up*8,0.19,trim)
+            bar(post-up*1.26,post+x*1.46+up*0.23,0.14,trim)
+            bar(post-x*0.33,post+x*0.31,0.11,2)
         }
     }
 

@@ -104,7 +104,7 @@ extension Ascent.Flight {
         }
         for i in stride(from:0,to:s.count,by:4) {
             let next = min(s.count,i+4)
-            let a = parcel.origin+s.path[i].p, b = parcel.origin+s.path[next].p
+            let a = parcel.origin+s.frontage(i).p, b = parcel.origin+s.frontage(next).p
             let mid = (a+b)*0.5
             if simd_length_squared(mid) > 95*95 { continue }
             let axis = simd_normalize(b-a)
@@ -114,13 +114,15 @@ extension Ascent.Flight {
             let key = s.start+i
             // Follow the hillside under the path, leaving a real cut below
             // each jump. Lots are terraced out from the rising sidewalk.
-            let cut = s.crossings.contains { $0.missing.overlaps(i..<next) }
+            let turn = s.atCorner(i,next)
+            let margin: Float = turn ? 5.65:0
+            let cut = turn || s.crossings.contains { $0.missing.overlaps(i..<next) }
             let paved = street.shops.blend(key)
             let ground: Float = motion.random(key,516) < paved ? 15 : 12
             box(mid-up*(cut ? 5.7 : 2.12),V(56,2.8,depth+2.16),ground,0.80,x:right,y:normal,z:axis)
             for sign: Float in [-1,1] {
                 let id = key*2+(sign>0 ? 1:0)
-                let edge = mid+right*(sign*9)
+                let edge = mid+right*(sign*(9+margin))
                 box(edge-up*2.32,V(15,3.85,depth+2.2),ground,x:right,y:normal,z:axis)
                 let suburb = street.homes.blend(key,sign)
                 let commerce = street.shops.blend(key,sign)
@@ -132,7 +134,7 @@ extension Ascent.Flight {
                         let limit: Float = layer == 0 ? 0.42 : (layer == 1 ? 0.52 : 1)
                         if suburb > limit*motion.random(n,517) { continue }
                         let r = motion.random(n,189)
-                        let x = Float(layer*5)+3.88+2.67*r
+                        let x = Float(layer*5)+3.88+2.67*r+margin
                         let root = mid+right*(sign*x)+axis*(motion.random(n,192)-0.5)*2.6
                         let height = 7.8+motion.random(n,190)*14.7
                         // Keep the lowest whorl outside the wall-run lane.
@@ -144,7 +146,7 @@ extension Ascent.Flight {
                         }
                     }
                 }
-                if suburb > 0.08 {
+                if suburb > 0.08 && !turn {
                     let verge = mid+right*(sign*4.1)
                     box(verge-up*0.62,V(4.5*suburb,0.77,depth+0.60),15,x:right,y:normal,z:axis)
                     if motion.random(id,518) < commerce {
@@ -160,8 +162,8 @@ extension Ascent.Flight {
                         let arm = top+right*(sign*1.34)+up*0.36
                         bar(top-up*0.16,arm,0.084)
                         box(arm,V(0.75,0.16,0.32),2,0.89)
-                        if i+spacing < s.count {
-                            let start = s.path[i+spacing].p, end = s.path[min(i+spacing+4,s.count)].p
+                        if i+spacing < s.count && !s.atCorner(i,i+spacing+4) {
+                            let start = s.frontage(i+spacing).p, end = s.frontage(min(i+spacing+4,s.count)).p
                             let pole = simd_normalize(simd_cross(up,end-start))
                             let wire = parcel.origin+(start+end)*Float(0.5)+pole*(sign*2.42)
                             let nextHeight = 4.93+1.87*street.shops.blend(key+spacing,sign)
@@ -173,11 +175,12 @@ extension Ascent.Flight {
         }
         if s.zone == .forest && motion.random(s.id,522) > 0.35 { flock(s.id,s.start+s.count/2) }
         for lot in street.lots {
-            let pose = s.path[lot.step], axis = pose.forward
+            let pose = s.frontage(lot.step), axis = pose.forward
             let p = parcel.origin+pose.p
             if simd_length_squared(p) > 87*87 { continue }
             let out = pose.right*lot.side, key = lot.key
-            let position = p+out*(9.95+lot.setback)-up*0.32
+            let turn = s.atCorner(lot.step-4,lot.step+4)
+            let position = p+out*(9.95+lot.setback+(turn ? 5.65:0))-up*0.32
             switch lot.use {
             case .trees:
                 if street.homes.blend(s.start+lot.step,lot.side) > 0.35 {
@@ -193,7 +196,7 @@ extension Ascent.Flight {
                 flats(position,key,lot.side,7+motion.random(key,524)*7)
             }
             let retail = lot.use != .house
-            if motion.random(key,239) > (retail ? 0.21 : 0.57) {
+            if !turn && motion.random(key,239) > (retail ? 0.21 : 0.57) {
                 car(p+out*4.44-up*0.20,key,retail ? axis:out,retail ? out:axis)
             }
         }

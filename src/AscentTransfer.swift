@@ -33,6 +33,11 @@ extension AscentSection {
     // Both the solid and the animation use this edge. A turn in the
     // approach must never drag the hand across the bar.
     func anchor(_ c: Crossing) -> AscentPose {
+        if c.move == .corner, let corner {
+            var lip = path[corner.start]
+            lip.p += lip.world(corner.orient(corner.lip))
+            return lip
+        }
         var p = path[c.move == .swing ? c.center : c.landing]
         p.p += c.move == .swing ? p.up*2.23 : -p.forward*0.38
         return p
@@ -44,6 +49,7 @@ extension AscentSection {
 struct AscentTransfer {
     typealias V = AscentVector
     let swing: Bool
+    let corner: AscentCornerMotion?
     let lead, t, weight, load: Float
     let pivot: AscentPose
     let hips, chest: V
@@ -56,15 +62,28 @@ struct AscentTransfer {
     init?(_ c: AscentSection.Crossing?, _ road: AscentWindow, _ distance: Float, _ seed: AscentSeed) {
         guard let c, c.hanging, abs(distance) < Float(c.span) else { return nil }
         let section = road.current
+        lead = c.side
+        t = 0.5+distance/(2*Float(c.span))
+        if c.move == .corner, let line = section.corner {
+            let step = distance+Float(c.span)
+            let pose = AscentCornerMotion(line,road,step)
+            corner = pose
+            swing = false
+            pivot = pose.facing
+            hips = pose.hips
+            chest = pose.chest
+            weight = Self.ease((step-0.18)/1.51)*Self.ease((Float(2*c.span)-0.18-step)/1.85)
+            load = max(pose.lock(-1),pose.lock(1))
+            return
+        }
+        corner = nil
         let reference = section.anchor(c)
         let frame = road.frame
         let grip = AscentPose(p:frame.local(reference.p-frame.p),forward:frame.local(reference.forward),up:frame.local(reference.up))
         pivot = grip
-        let u = 0.5+distance/(2*Float(c.span))
+        let u = t
         let swing = c.move == .swing
         self.swing = swing
-        lead = c.side
-        t = u
         let margin = 0.18/Float(c.span*2)
         weight = Self.ease((u-margin)/0.18)*Self.ease((1-margin-u)/0.20)
         let r = seed.draw(section.start+c.center,418)
@@ -115,6 +134,7 @@ struct AscentTransfer {
     }
 
     func lock(_ side: Float) -> Float {
+        if let corner { return corner.lock(side) }
         let delay: Float = side == lead ? 0 : 0.048
         let reach = Self.ease((t-(swing ? 0.08:0.14)-delay)/0.16)
         let release = Self.ease(((swing ? 0.838:0.88)-t-delay)/0.12)
@@ -122,11 +142,13 @@ struct AscentTransfer {
     }
 
     func wrist(_ side: Float) -> V {
+        if let corner { return corner.wrist(side) }
         let x = side*(side == lead ? 0.265:0.211)
         return pivot.p+pivot.world(V(x,swing ? 0.014:0.038,swing ? -0.082:-0.068))
     }
 
     func leg(_ side: Float) -> V {
+        if let corner { return corner.leg(side) }
         let front = side == lead
         if swing {
             let sweep = sin((t-0.43)*6.3)
@@ -144,6 +166,14 @@ struct AscentTransfer {
     }
 
     func gaze(_ base: AscentMotion.Gaze) -> AscentMotion.Gaze {
+        if let corner {
+            let view = corner.sight()
+            let z = simd_normalize(base.forward+(view.forward-base.forward)*weight)
+            let side = base.right+(view.right-base.right)*weight
+            let follow = min(weight,Self.ease(corner.step/2.36))
+            return .init(eye:base.eye+(view.eye-base.eye)*follow,forward:z,
+                         right:simd_normalize(side-z*simd_dot(side,z)))
+        }
         let look = swing ? Self.ease((t-0.21)/0.39) : Self.ease((t-0.55)/0.31)
         let catchUp = Self.ease((t-0.225)/0.15)
         let pitch: Float = swing ? 0.46-0.71*look : 0.33+0.42*catchUp-1.01*look
