@@ -1,0 +1,62 @@
+import Foundation
+import simd
+
+// Bound up two stairs at a time when both landings and the runout
+// are clear. Two long steps replace four short steps, preserving the
+// lead foot at the next obstacle without a reset of the route clock.
+extension AscentSection {
+    func boundsAt(_ index: Int) -> Bool {
+        let local = index-start
+        guard local >= 0 && local < count && kind != .orbital else { return false }
+        let a = local-local%4, b = a+4
+        guard a >= 4 && b <= count-3 else { return false }
+        if let landing = rollLanding, a < landing+Self.runout && b >= landing { return false }
+        if let cut, (a-3...b+3).contains(cut.plant) { return false }
+        if obstacle != .none && (a-4...b+4).contains(hurdle) { return false }
+        if let p = passage, p.steps.overlaps((a-1)..<(b+2)) { return false }
+        if (kind == .lift || kind == .turntable) && (a-3...b+3).contains(where: { $0 == entry || $0 == exit }) { return false }
+        guard path[a].up.y > 0.999 && path[b].up.y > 0.999 &&
+              simd_dot(path[a].forward,path[b].forward) > 0.74 else { return false }
+        return !crossings.contains { $0.landing > a-1 && $0.center-$0.span < b+1 }
+    }
+
+    func runnerFoot(_ index: Int) -> Int? {
+        if !boundsAt(index) { return index&1 }
+        let i = index-start
+        if i&1 != 0 { return nil }
+        return (start+i/2)&1
+    }
+}
+
+extension AscentMotion {
+    // Two contacts for the same shoe can be two, three or four treads
+    // apart. Find each from the immutable route even on a cold seek.
+    func contacts(_ side: Int) -> (Int,Int) {
+        let s = road.current
+        var a = Int(floor(step+0.21))
+        while s.runnerFoot(a) != side { a -= 1 }
+        var b = a+2
+        while s.runnerFoot(b) != side { b += 1 }
+        return (a,b)
+    }
+
+    var strideBeat: Float {
+        let s = road.current
+        let tick = step.truncatingRemainder(dividingBy:2)
+        if s.boundsAt(base) {
+            let local = (step-Double(s.start)).truncatingRemainder(dividingBy:4)
+            return Float((Double(s.start&1)+0.5*local-0.12)*Double.pi)
+        }
+        return Float((tick-0.12)*Double.pi)
+    }
+
+    // Ease the hips up over the planted foot and let the trailing heel
+    // fold underneath. Keep the loaded leg inside its two-bone reach.
+    var runningHeight: Float {
+        let amount = 1-max(air,max(load,impact),action(.duck),action(.slide),action(.ledge),push)
+        let bounce = 0.5-0.5*cos(beat*2)
+        let run: Float = 0.79+0.092*bounce
+        let base: Float = 0.768-0.034*cos(beat*2)
+        return base+(run-base)*amount
+    }
+}

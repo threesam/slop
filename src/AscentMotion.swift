@@ -265,24 +265,25 @@ struct AscentMotion {
     // Each foot stays at a single world-space contact through push-off.
     // A missing tread turns that contact into a tucked leg during flight.
     private func ankle(_ side: Int) -> (Vector,Float) {
-        let k = Int(floor((step + 0.21 - Double(side))/2))*2 + side
+        let (k,next) = contacts(side)
         let phase = Float(step - Double(k))
-        let release: Float = gap(k+1) ? 0.28 : 0.39
-        let s = min(1,max(0,(phase-release)/(1.79-release)))
+        let release: Float = gap(k+1) ? 0.28 : 0.34
+        let s = min(1,max(0,(phase-release)/(Float(next-k)-0.21-release)))
         let ease = s*s*(3-2*s)
         let swing = sin(s*Float.pi)
-        let skip = (gap(k) ? 1-ease : 0) + (gap(k+2) ? ease : 0)
-        let a = planted(k,side), b = planted(k+2,side)
+        let skip = (gap(k) ? 1-ease : 0) + (gap(next) ? ease : 0)
+        let a = planted(k,side), b = planted(next,side)
         var p = a + (b-a)*ease
-        p.x += (side == 0 ? -1 : 1) * (swing*0.042)
+        p.x += (side == 0 ? -1 : 1) * (swing*0.018)
         let high = max(0,b.y-a.y-0.54)
-        p.y += swing*(0.40 + 0.12*cos(s*Float.pi) + 0.66*high) + 0.30*skip
-        p.z += -swing*0.13 + skip*0.25
+        let bound = Float(next-k-2)*0.5
+        p.y += swing*(0.416+0.08*bound+0.14*cos(s*Float.pi)+0.42*high)+0.30*skip
+        p.z += -swing*(0.16-0.097*bound)+skip*0.25
         // Keep the sole parallel to the planted tread as gravity turns.
         let normal = road.frame.local(road.contact(k).up)
-        let landing = road.frame.local(road.contact(k+2).up)
+        let landing = road.frame.local(road.contact(next).up)
         let tilt = normal + (landing-normal)*ease
-        var pitch = atan2(tilt.z,tilt.y) + swing*(0.32 + 0.27*cos(s*Float.pi))
+        var pitch = atan2(tilt.z,tilt.y) + swing*(0.52 + 0.53*cos(s*Float.pi))
         if let transfer {
             let sign: Float = side == 0 ? -1 : 1
             p += (transfer.leg(sign)-p)*transfer.weight
@@ -318,11 +319,11 @@ struct AscentMotion {
         return (p+(skate-p)*slide,pitch+(0.03-pitch)*slide)
     }
 
-    var beat: Float { Float((step.truncatingRemainder(dividingBy: 2)-0.12)*Double.pi) }
+    var beat: Float { strideBeat }
     var pelvis: Vector {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
-        let hips = Vector(lateral-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip-weight,0)
+        let hips = Vector(lateral-cos(beat)*0.027,runningHeight+lift+climb-dip-weight,0)
             + Vector(0.05*steer,-0.152*push,0)
         if let traverse { return hips+(traverse.hips-hips)*traverse.weight }
         if let transfer { return hips+(transfer.hips-hips)*transfer.weight }
@@ -408,9 +409,11 @@ struct AscentMotion {
     func leg(_ side: Int) -> (root: Vector, knee: Vector, foot: Vector, pitch: Float) {
         let sign: Float = side == 0 ? -1 : 1
         let root = pelvis + hip*sign
-        let (foot,pitch) = ankle(side)
+        var (foot,pitch) = ankle(side)
+        let length = simd_distance(root,foot)
+        if length > 0.919 { foot = root+(foot-root)*(0.919/length) }
         let v = foot-root, dir = simd_normalize(v)
-        var plane = Vector(0.14*sign,0,1)
+        var plane = Vector(0.077*sign,0,1)
         if let traverse {
             let bend = traverse.path.shelf ? Vector(traverse.side,0,0.36) : Vector(0.21*sign,1,0.26)
             plane += (bend-plane)*traverse.weight

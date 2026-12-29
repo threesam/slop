@@ -388,7 +388,7 @@ extension Ascent {
         func runner() {
             let spread = motion.dive?.spread ?? 0
             let stride = (1-spread)*(1-(motion.transfer?.weight ?? 0))
-            let beat = motion.beat, gait = sin(beat)*stride, twist = cos(beat)*stride
+            let beat = motion.beat, gait = cos(beat+0.87)*stride, twist = cos(beat)*stride
             let jump = motion.air
             let pelvis = motion.pelvis+(V(0,0.88,0)-motion.pelvis)*spread
             let tuck = motion.roll?.tuck ?? 0, lead = motion.roll?.side ?? 0
@@ -396,7 +396,7 @@ extension Ascent {
             let duck = motion.action(.duck), skid = motion.action(.slide)
             let lean = duck+motion.action(.ledge)+motion.plant
             let height = 0.48-0.09*jump-0.24*lean-0.17*skid
-            let spine = Vector(0.045*twist,height,(0.28+jump*0.12+0.19*lean-0.61*skid)*(1-spread)+0.046*spread)
+            let spine = Vector(0.019*twist,height,(0.203+jump*0.197+0.24*lean-0.53*skid)*(1-spread)+0.046*spread)
             var back = curl(spine,V(0,0.38,0.33))
             back += V(0.19*motion.steer,-0.087*motion.push,0)
             back.x += 0.060*(motion.link?.lean ?? 0)
@@ -405,7 +405,7 @@ extension Ascent {
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
             let turn = 0.043*(motion.link?.lean ?? 0)
-            var shoulder = curl(V(0.18,0.034*twist,-0.092*gait+turn),V(0.188,0.096*lead,0.083*lead))
+            var shoulder = curl(V(0.18,0.014*twist,0.058*gait+turn),V(0.188,0.096*lead,0.083*lead))
             if let hold = motion.transfer, hold.corner != nil {
                 shoulder += (hold.pivot.right*0.19-shoulder)*hold.weight
             }
@@ -416,9 +416,14 @@ extension Ascent {
                 let sign: Float = i == 0 ? -1 : 1
                 leg(i,pelvis,hip,spread)
                 let arm = neck + shoulder*sign
-                let swing = sign * cos(beat + 0.79)
-                var elbow = arm + simd_normalize(Vector(sign*(0.091+0.35*jump), -0.24+0.11*swing*swing+jump*0.11, swing*0.32-0.10))*0.34
-                var hand = elbow + simd_normalize(Vector(-sign*0.115,0.12 + swing*0.32,0.25+swing*0.15))*0.30
+                // Drive the opposite shoulder with the lead knee. Keep
+                // the elbow bent as the hand passes the hip on recovery.
+                let drive = sign*cos(beat+0.87+sign*0.064)
+                let upper: Float = -0.24+0.81*drive
+                let lower: Float = 1.62+0.78*drive
+                let out = sign*(0.125+0.63*jump)
+                var elbow = arm+simd_normalize(V(out,-cos(upper),sin(upper)))*0.326
+                var hand = elbow+simd_normalize(V(-0.21*sign,-cos(lower),sin(lower)))*0.293
                 let balance = pelvis+Vector(sign*0.46,-0.12,-0.17)
                 hand += (balance-hand)*skid
                 elbow += (arm+Vector(sign*0.19,-0.2,-0.1)-elbow)*skid
@@ -570,7 +575,8 @@ extension Ascent {
                 let t = Float(motion.step+0.21-Double(i))/AscentMotion.cadence
                 if t <= 0 || t > 0.44 { continue }
                 let pose = motion.road.contact(i)
-                let shoe = pose.p + pose.right*(i%2 == 0 ? -0.115 : 0.115)
+                guard let side = motion.road.current.runnerFoot(i) else { continue }
+                let shoe = pose.p + pose.right*(side == 0 ? -0.115 : 0.115)
                 for j in 0..<24 {
                     let a = motion.random(i,j)*2*Float.pi
                     let velocity = pose.world(Vector(cos(a)*1.32,0.82+1.2*motion.random(i,j+8),sin(a)-0.79))

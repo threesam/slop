@@ -213,7 +213,7 @@ struct AscentMotionTests {
                             let slope = below.local(run.road.contact(k+1).p-below.p)
                             precondition(abs(u.y-u.z*slope.y/slope.z-0.124) < 0.001)
                         }
-                    } else if side == k%2 && abs(run.step-Double(k)) < 0.17 && run.action(.slide) == 0 {
+                    } else if side == section.runnerFoot(k) && abs(run.step-Double(k)) < 0.17 && run.action(.slide) == 0 {
                         let tread = run.road.contact(k)
                         let offset = tread.local(run.road.frame.world(leg.foot)-tread.p)
                         if run.skippedStride(k) {
@@ -258,10 +258,16 @@ struct AscentMotionTests {
             let section = AscentSection(route.seed,id)
             let run = section.sprintRun!
             let start = section.start+run.lowerBound
+            var feet = [Int]()
             for i in start..<(start+run.count) {
                 let m = AscentMotion(AscentMotion.seconds(at:i,seed:route.seed),route)
                 precondition(m.gaze.forward.z > 0.85 && m.roll == nil && m.air == 0)
+                if let side = section.runnerFoot(i) {
+                    precondition(feet.last != side)
+                    feet.append(side)
+                }
             }
+            precondition(feet.count*4 <= run.count*3)
         }
         print("Ascent keeps a clear, forward-facing run through the forest and hall")
     }
