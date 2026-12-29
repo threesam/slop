@@ -14,6 +14,7 @@ extension Ascent {
             stairs()
             runner()
             city()
+            spray()
             flock()
         }
 
@@ -245,6 +246,23 @@ extension Ascent {
                         let wrist = center + axis*(0.43*wing) + up*(span*(0.19+0.32*sin(beat+0.93)))
                         bar(center,wrist,span*0.16)
                         bar(wrist,tip-dir*0.26,span*0.088)
+                    }
+                }
+            }
+        }
+
+        // Short ballistic splashes start from the actual boot contact.
+        func spray() {
+            for i in (motion.base-2)...(motion.base+1) where !motion.gap(i) {
+                let t = Float(motion.step+0.21-Double(i))/4.1
+                if t <= 0 || t > 0.44 { continue }
+                let shoe = motion.point(Double(i)) + Vector(i%2 == 0 ? -0.115 : 0.115,0,0)
+                for j in 0..<24 {
+                    let a = motion.random(i,j)*2*Float.pi
+                    let velocity = Vector(cos(a)*1.32,0.82+1.2*motion.random(i,j+8),sin(a)-0.79)
+                    let drop = shoe + velocity*t - up*(4.905*t*t)
+                    if drop.y > shoe.y {
+                        bar(drop,drop+(velocity-up*(9.81*t))*0.016,0.007,5,0.78)
                     }
                 }
             }
