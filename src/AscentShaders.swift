@@ -205,8 +205,8 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
         c = amber*(3.7-3.28*failure);
     } else if (m==24.) {
         float strand = noise(float2(370.*(p.x+p.z),p.y*19.));
-        float3 umber = mix(float3(.048,.016,.011),float3(.21,.075,.034),strand);
-        c = umber*(.60+.78*light+.15*n.y) + float3(.57,.36,.18)*(.39*edge+.57*shine);
+        float3 strawberry = mix(float3(.52,.174,.071),float3(1.04,.64,.32),strand);
+        c = strawberry*(.72+.48*light+.14*n.y) + float3(.98,.74,.45)*(.32*edge+.61*shine);
     } else if (m==25.) {
         c = float3(.59,.305,.18)*(.44+.66*light+.16*n.y)+float3(.23,.128,.063)*edge;
     } else if (m==23.) {
