@@ -7,15 +7,16 @@ struct AscentMotion {
     typealias Vector = SIMD3<Float>
     let time, step, phase: Double
     let base: Int
-    private let salt: UInt32
-    let rise: Float = 0.30, run: Float = 0.78
+    let seed: AscentSeed
+    let road: AscentWindow
 
-    init(_ t: Double, _ seed: UInt64) {
+    init(_ t: Double, _ route: AscentRoute) {
         time = t
-        salt = UInt32(truncatingIfNeeded: seed ^ (seed >> 32))
-        phase = Double(salt % 997) * 0.017
+        seed = route.seed
+        phase = Double(seed.draw(0,89))*17
         step = t * 4.1 + 0.36 * sin(0.94*t) + 0.8 * sin(0.21*t + phase)
         base = Int(floor(step))
+        road = route.window(step)
     }
 
     var lift: Float {
@@ -28,27 +29,23 @@ struct AscentMotion {
         return height
     }
 
-    func random(_ index: Int, _ channel: Int) -> Float {
-        var n = UInt32(truncatingIfNeeded: index) &* 0x7ab26431 &+ UInt32(channel) &* 0xd8163841 &+ salt
-        n ^= n >> 16
-        n = (n &* 0x7feb352d) ^ (n >> 13)
-        n = n &* 0x846ca68b
-        return Float(n >> 8) / 16777216
-    }
+    func random(_ index: Int, _ channel: Int) -> Float { seed.draw(index,channel) }
 
-    // Use doubles for the global route and local metres for the graphics.
-    func bend(_ s: Double) -> Double {
-        2.6*sin(s*0.084 + phase) + 4.1*sin(s*0.036 - phase)
-    }
-
-    func point(_ s: Double) -> Vector {
-        let along = Float(s - step)
-        return Vector(Float(bend(s)-bend(step)), along*rise, along*run)
-    }
+    // Character animation uses gravity-relative coordinates. Scenery stays
+    // in the city frame, even when the runner crosses the ceiling.
+    func point(_ s: Double) -> Vector { road.frame.local(road.sample(s).p) }
 
     func gap(_ index: Int) -> Bool {
-        let group = Int(floor(Double(index)/31))
-        return index - group*31 == 17 + Int(random(group, 81)*8)
+        let id = seed.address(index)
+        let local = index-seed.start(id)
+        let missing = 6+Int(random(id,81)*10)
+        return local == missing && random(id,82) < 0.76
+    }
+
+    func planted(_ k: Int, _ side: Int) -> Vector {
+        let tread = road.contact(k)
+        let offset = Vector(side == 0 ? -0.115 : 0.115,0.092,-0.002)
+        return road.frame.local(tread.p + tread.world(offset))
     }
 
     // Each foot stays at a single world-space contact through push-off.
@@ -61,12 +58,17 @@ struct AscentMotion {
         let ease = s*s*(3-2*s)
         let swing = sin(s*Float.pi)
         let skip = (gap(k) ? 1-ease : 0) + (gap(k+2) ? ease : 0)
-        let a = point(Double(k)), b = point(Double(k+2))
+        let a = planted(k,side), b = planted(k+2,side)
         var p = a + (b-a)*ease
-        p.x += (side == 0 ? -1 : 1) * (0.115 + swing*0.042)
-        p.y += 0.092 + swing*(0.35 + 0.12*cos(s*Float.pi)) + 0.30*skip
-        p.z += -0.002 - swing*0.13 + skip*0.25
-        return (p, swing*(0.32 + 0.27*cos(s*Float.pi)))
+        p.x += (side == 0 ? -1 : 1) * (swing*0.042)
+        p.y += swing*(0.40 + 0.12*cos(s*Float.pi)) + 0.30*skip
+        p.z += -swing*0.13 + skip*0.25
+        // Keep the sole parallel to the planted tread as gravity turns.
+        let normal = road.frame.local(road.contact(k).up)
+        let landing = road.frame.local(road.contact(k+2).up)
+        let tilt = normal + (landing-normal)*ease
+        let pitch = atan2(tilt.z,tilt.y) + swing*(0.32 + 0.27*cos(s*Float.pi))
+        return (p,pitch)
     }
 
     var beat: Float { Float((step.truncatingRemainder(dividingBy: 2)-0.12)*Double.pi) }
@@ -80,7 +82,7 @@ struct AscentMotion {
     var gaze: Gaze {
         // Look a little over a second ahead on the continuous route. Aiming
         // at individual treads would make the horizon jump on every step.
-        let ahead = point(step+6)
+        let ahead = point(step+4.5)
         let heading = simd_normalize(Vector(ahead.x,0,ahead.z))
         let vertical = Vector(0,1,0)
         let across = simd_cross(vertical,heading)
@@ -95,7 +97,8 @@ struct AscentMotion {
             let f = sin(Float.pi*Float(Double(i)-step)/8)
             dip = 0.057*f*f
         }
-        let pitch = 0.185 + 0.014*Float(sin(0.81*time)) - dip
+        let grade = atan2(ahead.y,simd_length(Vector(ahead.x,0,ahead.z)))
+        let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - dip
         let forward = heading*cos(pitch) + vertical*sin(pitch)
         let roll = 0.008*cos(stride) + 0.013*heading.x
         let right = across*cos(roll) + simd_cross(forward,across)*sin(roll)
@@ -111,7 +114,8 @@ struct AscentMotion {
         let v = foot-root, dir = simd_normalize(v)
         let plane = Vector(0.14*sign,0,1)
         let pole = simd_normalize(plane - dir*simd_dot(plane,dir))
-        let knee = root + 0.5*v + pole*sqrt(max(0,0.46*0.46-simd_length_squared(v)*0.25))
+        let reach = max(Float(0),0.46*0.46-simd_length_squared(v)*0.25)
+        let knee = root + v*0.5 + pole*sqrt(reach)
         return (root,knee,foot,pitch)
     }
 }

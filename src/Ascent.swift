@@ -13,7 +13,7 @@ final class Ascent {
     struct Solid {
         var center, x, y, z, surface: Row
     }
-    let seed: UInt64
+    private let route: AscentRoute
     private let firstPerson: Bool
     private let geometry, sky, finish: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
@@ -21,7 +21,7 @@ final class Ascent {
     private var color, depth, output, msaa: MTLTexture?
 
     init(_ device: MTLDevice, seed: UInt64, firstPerson: Bool) {
-        self.seed = seed
+        route = AscentRoute(seed)
         self.firstPerson = firstPerson
         let count = device.supportsTextureSampleCount(4) ? 4 : 1
         samples = count
@@ -66,7 +66,7 @@ final class Ascent {
         }
         if target == nil && output == nil { output = texture(.bgra8Unorm, sample: true) }
         let destination = target ?? output!
-        let world = Flight(time, seed, firstPerson: firstPerson)
+        let world = Flight(time, route, firstPerson: firstPerson)
         var view = world.camera(Float(w) / Float(h))
         view.size = Row(Float(w),Float(h),0,0)
         let pass = MTLRenderPassDescriptor()
