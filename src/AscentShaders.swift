@@ -203,6 +203,12 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
         c = float3(1.15,1.42,1.51)*(1.-.985*failure);
     } else if (m==2.) {
         c = amber*(3.7-3.28*failure);
+    } else if (m==24.) {
+        float strand = noise(float2(370.*(p.x+p.z),p.y*19.));
+        float3 umber = mix(float3(.048,.016,.011),float3(.21,.075,.034),strand);
+        c = umber*(.60+.78*light+.15*n.y) + float3(.57,.36,.18)*(.39*edge+.57*shine);
+    } else if (m==25.) {
+        c = float3(.59,.305,.18)*(.44+.66*light+.16*n.y)+float3(.23,.128,.063)*edge;
     } else if (m==23.) {
         // The thin leather edges catch much less sky than the oilskin.
         float grain = noise((p.xy+p.z*.47)*358.);

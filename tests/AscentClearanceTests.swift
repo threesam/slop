@@ -247,11 +247,15 @@ struct AscentClearanceTests {
                     let eye = xyz(shot.camera(1.6).eye)
                     precondition(!shot.blocks.contains { obstructs(eye,$0) },"blocked roll at \(seed) \(tick)")
                 }
-                // Exclude workers on other flights. The dark hood and
-                // visor are the two parts with these fabric tones.
+                // Exclude workers on other flights. The band and visor
+                // are the two parts with these fabric tones.
                 let actor = chase.rounded.filter { simd_length(xyz($0.center)) < 2 }
-                let hood = actor.filter { $0.center.w == 3 && ($0.z.w == 1.28 || $0.z.w == 1.18) }
-                precondition(hood.count == 2 && hood.allSatisfy { $0.lowestRing > 0.08 })
+                let band = actor.filter { $0.center.w == 3 && ($0.z.w == 1.28 || $0.z.w == 1.18) }
+                precondition(band.count == 2 && band.allSatisfy { $0.lowestRing > 0.08 })
+                let hair = actor.filter { $0.center.w == 24 }
+                precondition(hair.count >= 8 && hair.allSatisfy { $0.lowestRing >= 0 })
+                let face = actor.filter { $0.center.w == 25 }
+                precondition(!face.isEmpty && face.allSatisfy { $0.lowestRing > 0.05 })
                 let arms = pov.rounded.filter { simd_length(xyz($0.center)) < 2 }
                 precondition(!arms.isEmpty && arms.allSatisfy { $0.lowestRing >= 0 })
                 if roll.tuck == 1 {

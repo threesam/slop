@@ -422,7 +422,7 @@ extension Ascent {
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
             let turn = 0.043*(motion.link?.lean ?? 0)
-            var shoulder = curl(V(0.193,0.034*twist,-0.092*gait+turn),V(0.188,0.096*lead,0.083*lead))
+            var shoulder = curl(V(0.18,0.034*twist,-0.092*gait+turn),V(0.188,0.096*lead,0.083*lead))
             if let hold = motion.transfer, hold.corner != nil {
                 shoulder += (hold.pivot.right*0.19-shoulder)*hold.weight
             }
@@ -481,8 +481,10 @@ extension Ascent {
             } else { bodyRight = east }
             let bodyFront = simd_cross(bodyRight,up)
             let hem = pelvis + up*0.056 - bodyFront*0.053
-            cloth(hem,neck,0.188,0.225,4,1,flat:0.74)
-            cloth(hem-up*0.023,hem+up*0.039,0.199,0.196,4,0.76,flat:0.83)
+            let waist = hem+(neck-hem)*0.32
+            cloth(hem,waist,0.19,0.158,4,0.95,flat:0.77)
+            cloth(waist,neck,0.158,0.20,4,1,flat:0.77)
+            cloth(hem-up*0.023,hem+up*0.039,0.196,0.18,4,0.76,flat:0.83)
             // Tuck the chin away from the weight-bearing shoulder.
             let bow = (motion.traverse?.glance ?? 0)*0.79
             let crown = simd_normalize(curl(up+bodyFront*bow,V(-0.87*lead,0.15,0.55)))
@@ -490,11 +492,9 @@ extension Ascent {
             if let h = motion.hunt {
                 face = simd_quatf(angle:h.side*1.85*h.look,axis:up).act(face)
             }
-            cloth(neck,neck+crown*0.105+face*0.045,0.17,0.136,4,0.78)
+            cloth(neck,neck+crown*0.075+face*0.024,0.155,0.117,4,0.78)
             let chin = neck + V(-0.035*lead,-0.035,-0.055)*tuck
-            let hood = chin + crown*0.165 + face*0.096
-            cloth(hood-crown*0.05,hood+crown*Float(0.081)+face*Float(0.043),0.144,0.12,3,1.28,flat:1.06)
-            cloth(hood+crown*0.074,hood+crown*Float(0.086)+face*Float(0.13),0.114,0.111,3,1.18,flat:0.64)
+            runnerHead(chin,crown,face,tuck)
             let pack = pelvis + back*0.64 - bodyFront*0.176
             cloth(pack-back*0.23,pack+back*0.20,0.145,0.151,3,1.45,flat:0.62)
             for s: Float in [-1,1] {
@@ -503,18 +503,16 @@ extension Ascent {
             }
             let lamp = pack + back*0.14 - bodyFront*0.097
             bar(lamp-bodyRight*0.054,lamp+bodyRight*0.054,0.024,2)
-            // Wind pulls two loose ends away from the pack.
-            for j in 0...1 {
-                var a = neck - bodyRight*0.135
-                for k in 1...9 {
-                    let f = Float(k)/9
-                    let wave = Float((motion.time*9.8).truncatingRemainder(dividingBy: 2*Double.pi))-f*6+Float(j)
-                    let drift = Vector(-0.14 - f*(0.46 + 0.13*sin(wave)),-f*(0.28+0.10*sin(wave+0.7)),-f*0.76)
-                    let trail = drift+V(f*0.14,-f*0.37,f*0.48)*(motion.traverse?.edge ?? 0)
-                    let b = neck + curl(trail*(1-Float(j)*0.32),V(-0.135,-0.22*f,-0.28*f))
-                    bar(a,b,(1-0.6*f)*0.054,4,1.46)
-                    a = b
-                }
+            // One short ribbon trails below the tied hair.
+            var a = neck - bodyRight*0.135
+            for k in 1...9 {
+                let f = Float(k)/9
+                let wave = Float((motion.time*9.8).truncatingRemainder(dividingBy: 2*Double.pi))-f*6
+                let drift = Vector(-0.14 - f*(0.46 + 0.13*sin(wave)),-f*(0.28+0.10*sin(wave+0.7)),-f*0.76)
+                let trail = drift+V(f*0.14,-f*0.37,f*0.48)*(motion.traverse?.edge ?? 0)
+                let b = neck + curl(trail*0.58,V(-0.135,-0.22*f,-0.28*f))
+                bar(a,b,(1-0.6*f)*0.054,4,1.46)
+                a = b
             }
             if let roll = motion.roll { rollRunner(roll) }
             if let dive = motion.dive { glideRunner(dive) }
