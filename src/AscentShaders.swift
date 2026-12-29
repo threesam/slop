@@ -1,7 +1,7 @@
 let ascentShaderSource = #"""
 #include <metal_stdlib>
 using namespace metal;
-struct View { float4 eye, right, up, forward, light, size; };
+struct View { float4 eye, right, up, forward, light, size, storm, vent; };
 struct Solid { float4 center, x, y, z, surface; };
 struct Point {
     float4 pos [[position]];
@@ -82,6 +82,7 @@ float3 skyColor(float3 ray, constant View& v);
 // A soft moving band of warm light catches the mist below the aperture.
 float3 beam(float3 ray, constant View& v) {
     float3 light = v.light.xyz;
+    if (dot(ray,light) <= .12) return 0.;
     float3 axis = normalize(cross(float3(0,1,0),light));
     float t = v.eye.w*(2.*PI/4096.);
     float2 q = float2(dot(ray,axis),dot(ray,cross(light,axis)))/max(.1,dot(ray,light));
@@ -91,6 +92,27 @@ float3 beam(float3 ray, constant View& v) {
     float off = abs(q.x - along*(1.31*sin(t*313. + v.forward.w)));
     float fog = (1.-smoothstep(width*.12,width*1.6,off))*smoothstep(.0,.036,along);
     return float3(.59,.30,.084)*fog*exp(-4.3*along);
+}
+
+// Intersect the view ray with a rising jet at the pipe mouth. Use actual
+// scene depth so a glove or a passing girder hides the steam behind it.
+float3 steam(float3 c, float3 ray, float dist, constant View& v) {
+    if (v.vent.w == 0.) return c;
+    float3 origin = v.vent.xyz - v.eye.xyz;
+    float3 axis = normalize(float3(v.storm.x-sign(v.vent.w)*.32,1.,.08));
+    float3 across = origin - axis*dot(axis,origin);
+    float3 d = ray - axis*dot(axis,ray);
+    float t = clamp(dot(d,across)/max(.005,dot(d,d)),0.,dist);
+    float3 q = ray*t-origin;
+    float h = dot(q,axis);
+    if (h < 0. || h > 6. || t < .1) return c;
+    float w = .13+.32*h;
+    float radial = length(q-h*axis)/w;
+    if (radial >= 1.5) return c;
+    float2 uv = float2(q.x+q.z,h-v.eye.w*2.2);
+    float density = noise(uv*2.)*.75+noise(uv*5.)*.25;
+    float fog = (1.-smoothstep(.04,1.45,radial))*(1.-smoothstep(1.,6.,h));
+    return mix(c,float3(.73,.81,.8),abs(v.vent.w)*fog*(.36+.54*density));
 }
 
 fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
@@ -105,10 +127,21 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     float3 amber = float3(1.,.38,.088);
     float3 glint = float3(.44,.54,.56);
     float shine = powr(saturate(dot(reflect(ray,n),l)),22.);
-    if (m==8.) {
-        c = float3(1.15,1.42,1.51);
+    float failure = smoothstep(.05,.97,v.storm.w*1.42-.014*dist);
+    if (m==9.) {
+        float2 q = p.xz;
+        float t = v.eye.w;
+        float wave = noise(q*float2(1.7,6.4)+float2(t*.72,-t*2.1));
+        float ripple = noise(q*float2(2.2,16.)-float2(t*.91,t*1.4));
+        float3 surface = normalize(n+float3(wave-.5,0,ripple-.5)*.48);
+        float f = powr(1.-saturate(dot(-ray,surface)),3.);
+        float shine = powr(saturate(dot(reflect(ray,surface),l)),22.);
+        c = mix(float3(.025,.075,.083),float3(.36,.50,.52),f*.77+wave*.17);
+        c += float3(1.,.78,.53)*shine+smoothstep(.76,.96,ripple)*.15;
+    } else if (m==8.) {
+        c = float3(1.15,1.42,1.51)*(1.-.985*failure);
     } else if (m==2.) {
-        c = amber*3.7;
+        c = amber*(3.7-3.28*failure);
     } else if (m>=3. && m<=5.) {
         float rim = powr(edge,.59);
         float weave = .89 + .13*noise((p.xy+p.z*.53)*113.);
@@ -146,16 +179,18 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
         c += glint*(shine*.35 + edge*.099);
         c *= .68+.32*smoothstep(.01,.11,cell.x);
         if (cell.x>.21 && cell.x<.62 && cell.y>.52 && cell.y<.71 && hash(id+4.)>.952)
-            c += amber*(.4+hash(id));
+            c += amber*(.4+hash(id))*(1.-failure);
     } else {
         c += glint*(.077*edge + shine*.75);
     }
+    c *= 1.-.43*failure;
+    c += glint*v.storm.z*(.18+.37*max(0.,n.y));
     float mist = 1.-exp(-.027*max(0.,dist-5.));
     c = mix(c*i.paint.y,haze(ray,v)*.76,mist) + beam(ray,v)*mist;
     // At the streaming boundary the fog must converge to the actual sky,
     // including the machinery. A flat fog colour would cut holes in the disc.
     if (dist>27.) c = mix(c,skyColor(ray,v),smoothstep(27.,80.,dist));
-    return half4(half3(c),1);
+    return half4(half3(steam(c,ray,dist,v)),1);
 }
 
 float3 skyColor(float3 ray, constant View& v) {
@@ -164,13 +199,14 @@ float3 skyColor(float3 ray, constant View& v) {
     float3 light = v.light.xyz;
     float3 axis = normalize(cross(float3(0,1,0),light));
     float2 q = float2(dot(ray,axis),dot(ray,cross(light,axis)))/max(.1,dot(ray,light));
-    float2 plane = ray.xy/max(.2,ray.z);
+    float2 plane = ray.xy+ray.z*float2(.81,-.32);
     float2 drift = float2(41.72*sin(t),phase + 41.72*(1.-cos(t)));
     float smoke = cloud(plane*float2(3.4,6.2)+drift);
     float wisps = cloud(plane*float2(8.5,21.)+drift*2.12);
     float d = length(q), a = atan2(q.y,q.x);
     float fog = smoothstep(.25,.84,smoke*.78+wisps*.32);
     float3 c = haze(ray,v)*(.52+fog*.95);
+    if (dot(ray,light) <= .12) return c;
     float3 ivory = float3(1.,.856,.59);
     c += ivory*.76*exp(-4.4*d)*(1.27-fog*.6);
     // A slow machine partially eclipses the sky. Its concentric shutters
@@ -201,7 +237,7 @@ float3 skyColor(float3 ray, constant View& v) {
 fragment half4 sky(float4 p [[position]], constant View& v [[buffer(1)]]) {
     float2 xy = (p.xy/v.size.xy-.5)*float2(2.,-2.);
     float3 ray = normalize(v.forward.xyz + v.right.xyz*(xy.x/v.right.w) + v.up.xyz*(xy.y/v.up.w));
-    return half4(half3(skyColor(ray,v)),1);
+    return half4(half3(steam(skyColor(ray,v),ray,100.,v)),1);
 }
 
 fragment half4 lens(float4 p [[position]], constant View& v [[buffer(1)]],
@@ -218,7 +254,13 @@ fragment half4 lens(float4 p [[position]], constant View& v [[buffer(1)]],
     }
     c += bloom*.038;
     float2 f = (uv-.5)*float2(size.x/size.y,1.);
-    float2 rain = float2(f.x+.27*f.y,f.y);
+    // Project gravity into the lens. Fade the streaks when looking
+    // straight along the rain, where the projected direction vanishes.
+    float3 g = float3(v.storm.x,-1.,0.);
+    float2 down = float2(dot(g,v.right.xyz),-dot(g,v.up.xyz));
+    float strength = saturate(length(down));
+    down /= max(.01,length(down));
+    float2 rain = float2(dot(f,float2(down.y,-down.x)),dot(f,down));
     for(int layer=0;layer<2;layer++) {
         float k = float(layer);
         float2 q = rain*float2(94.-k*36.,13.-k*5.);
@@ -227,8 +269,9 @@ fragment half4 lens(float4 p [[position]], constant View& v [[buffer(1)]],
         float r = hash(cell+8.);
         float2 drop = abs(fract(q)-float2(.23+.54*r,.5));
         float streak = saturate(1.-drop.x*10.)*saturate(1.-drop.y*3.6);
-        c += float3(.53,.63,.66)*streak*step(.73,r)*.27;
+        c += float3(.53,.63,.66)*streak*step(.73,r)*.34*v.storm.y*strength;
     }
+    c += v.storm.z*float3(.14,.18,.23)*(c+.22);
     float vignette = 1.-.46*smoothstep(.25,1.12,length(f));
     c = c*(1.17/(1.+.39*c))*vignette;
     c += (hash(p.xy+floor(v.eye.w*24.))-.5)*.019;

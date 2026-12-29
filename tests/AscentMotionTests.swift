@@ -7,6 +7,7 @@ struct AscentMotionTests {
         var jumps = 0, contacts = 0, inverted = 0
         var actions = Set<AscentSection.Obstacle>()
         var fastest: Double = 0
+        var rain: Float = 0, steam: Float = 0, outage: Float = 0, flash: Float = 0
         var visited = Set<AscentSection.Kind>()
         for (start, seed) in [(0.0,UInt64(21)), (0,73), (86400,0), (1_999_500,UInt64.max)] {
             let route = AscentRoute(seed)
@@ -20,6 +21,17 @@ struct AscentMotionTests {
                 precondition(advance > 0.025 && advance < 0.051)
                 fastest = max(fastest,advance*120)
                 let section = run.road.current
+                let weather = AscentWeather(run)
+                rain = max(rain,weather.rain)
+                steam = max(steam,abs(weather.vent.w))
+                flash = max(flash,weather.flash)
+                outage = max(outage,weather.outage)
+                if section.quiet {
+                    let k = run.base-section.start
+                    if (6..<section.count-6).contains(k) { precondition(weather.rain == 0) }
+                    precondition(weather.vent.w == 0 && weather.outage == 0 && weather.flash == 0)
+                    precondition(!run.gap(run.base))
+                }
                 if abs(run.relative) < 0.9 {
                     actions.insert(section.obstacle)
                     switch section.obstacle {
@@ -80,6 +92,7 @@ struct AscentMotionTests {
                 previous = run
             }
         }
+        precondition(rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 4.8)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
         precondition(visited.count == AscentSection.Kind.allCases.count)

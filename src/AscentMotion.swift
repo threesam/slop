@@ -166,3 +166,56 @@ struct AscentMotion {
         return (root,knee,foot,pitch)
     }
 }
+
+// Conditions are evaluated on the same timeline as the machinery. The first
+// few steps of a parcel blend in the new wind and rain from the last one.
+struct AscentWeather {
+    let wind, rain, flash, outage: Float
+    let vent: SIMD4<Float>
+
+    init(_ motion: AscentMotion) {
+        let s = motion.road.current
+        let local = Float(motion.step-Double(s.start))
+        func ease(_ v: Float) -> Float {
+            let t = max(0,min(1,v))
+            return t*t*(3-2*t)
+        }
+        func envelope(_ start: Float, _ end: Float, _ width: Float) -> Float {
+            ease((local-start)/width)*ease((end-local)/width)
+        }
+        func change(_ channel: Int) -> Float {
+            let before = motion.random(s.id-1,channel)
+            return before + (motion.random(s.id,channel)-before)*ease(local/17)
+        }
+        let gust = Float(sin(motion.time*0.46+motion.phase))
+        wind = 0.78*(change(104)-0.5)+0.1*gust
+        let shutdown = motion.seed.shutdown(s.id)
+        let covered: Float
+        if s.quiet {
+            let enter = s.id == shutdown.lowerBound ? ease(local/5) : 1
+            let leave = s.id == shutdown.upperBound-1 ? ease((Float(s.count)-local)/5) : 1
+            covered = enter*leave
+        } else if s.kind == .factory {
+            covered = envelope(Float(s.entry)-1,Float(s.exit)+1,4)
+        } else {
+            covered = 0
+        }
+        rain = (1-covered)*(0.14+0.86*change(105))
+        let strike = 19 + 41*motion.random(s.id,106)
+        let dt = local-strike
+        let charge = motion.random(s.id,107)
+        // A single diffuse discharge, followed by a longer loss of power.
+        flash = charge < 0.41 && !s.quiet ? exp(-dt*dt*1.28) : 0
+        outage = charge < 0.26 && !s.quiet ? envelope(strike+0.65,strike+16,2.2) : 0
+
+        let tap = s.entry+7
+        if !s.quiet && (s.kind == .factory || s.kind == .viaduct) {
+            let nozzle = s.path[tap]
+            let p = motion.road.contact(s.start+tap).p+nozzle.right*(s.sign*2.13)
+            let pressure = envelope(Float(tap)-15,Float(tap)+2,5)
+            vent = SIMD4(p,s.sign*pressure)
+        } else {
+            vent = .zero
+        }
+    }
+}

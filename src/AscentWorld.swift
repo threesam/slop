@@ -4,12 +4,14 @@ import simd
 extension Ascent {
     final class Flight {
         let motion: AscentMotion
+        let weather: AscentWeather
         let gaze: AscentMotion.Gaze?
         let east = Vector(1,0,0), up = Vector(0,1,0), north = Vector(0,0,1)
         var blocks = [Solid](), rounded = [Solid]()
 
         init(_ t: Double, _ route: AscentRoute, firstPerson: Bool) {
             motion = AscentMotion(t, route)
+            weather = AscentWeather(motion)
             gaze = firstPerson ? motion.gaze : nil
             blocks.reserveCapacity(2400)
             rounded.reserveCapacity(72)
@@ -58,7 +60,8 @@ extension Ascent {
             let sun = simd_normalize(light)
             return View(eye: Row(view.eye,Float(motion.time.truncatingRemainder(dividingBy: 4096))),
                         right: Row(view.right,lens/aspect), up: Row(simd_cross(view.forward,view.right),lens),
-                        forward: Row(view.forward,Float(motion.phase)), light: Row(sun,Float(sin(motion.time*0.17))), size: .zero)
+                        forward: Row(view.forward,Float(motion.phase)), light: Row(sun,Float(sin(motion.time*0.17))),size:.zero,
+                        storm:Row(weather.wind,weather.rain,weather.flash,weather.outage),vent:weather.vent)
         }
 
         // The fourth components hold the material, taper, shape and variation.
@@ -254,7 +257,7 @@ extension Ascent {
 
         // Short ballistic splashes start from the actual boot contact.
         func spray() {
-            if motion.action(.slide) > 0.3 { return }
+            if motion.action(.slide) > 0.3 || weather.rain < 0.08 { return }
             for i in (motion.base-2)...(motion.base+1) where !motion.gap(i) {
                 let t = Float(motion.step+0.21-Double(i))/4.1
                 if t <= 0 || t > 0.44 { continue }

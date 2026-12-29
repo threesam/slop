@@ -78,6 +78,23 @@ extension Ascent.Flight {
         if simd_length_squared(p) < 109*109 {
             machinery(parcel)
             obstruction(parcel)
+            if !s.quiet && (s.kind == .factory || s.kind == .viaduct) {
+                let tap = s.path[s.entry+7]
+                let p = parcel.origin+tap.p+tap.right*(s.sign*2.13)
+                bar(p-up*6,p,0.37,7)
+                bar(p-up*0.16,p,0.53,6)
+            }
+            if s.kind == .viaduct {
+                // The forward edge of the tank just overtops the lowest
+                // steps on a surge. Its rim keeps the far end contained.
+                let tide = Float(sin(motion.time*0.83+Double(key)))
+                let water = parcel.origin+V(0,-0.16+0.36*tide,7.7)
+                box(water-up*2.5,V(34,5,16.18),9)
+                for side: Float in [-1,1] {
+                    box(parcel.origin+V(16.9*side,-1.7,7.7),V(0.59,6,16.7),7)
+                }
+                box(parcel.origin+V(0,-1.8,15.91),V(34,5.67,0.49),7)
+            }
             if s.kind == .viaduct { gantry(key,p) }
             if s.kind == .switchyard {
                 for j in [1,3] {
