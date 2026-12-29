@@ -2,8 +2,7 @@ import Foundation
 import simd
 
 extension Ascent.Flight {
-    // The last roof runs into a transfer lock. Its split lights match
-    // the patrol. The doors withdraw while the runner is still outside.
+    // The last roof runs into a transfer lock. The doors withdraw while the runner is still outside.
     func airlock(_ parcel: Parcel) {
         let s = parcel.section
         let base = parcel.origin

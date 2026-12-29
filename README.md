@@ -127,7 +127,7 @@ Start on mossy steps under pines. Follow the hillside past houses, a strip mall 
 
 [AscentScenery.swift](src/AscentScenery.swift) divides each side of the road into lots by distance. One side can already have storefronts while the other still has porches and pines. Each climb changes the spacing, building shapes and which side develops first. Open trusses lead into the factory, then the walls give way to windows and the roof breaks up overhead.
 
-Above the last roof, the rain clears. The split amber lights of the patrol reappear on the [orbital lock](src/AscentLaunch.swift). Its doors open, the collars turn blue and loose bolts lift from the deck. The runner takes long, low-gravity bounds over the curve of Earth. The Eye is a station at the end of the orbital stairs. Its iris opens around the runway. Dive headfirst from the far edge, bring the hands together over the curve of Earth, then open out to ride the glow of re-entry through two layers of cloud. The runner flares over the trees, lands in a clearing and rolls straight into the next climb.
+Above the last roof, the rain clears. Amber lights mark the [orbital lock](src/AscentLaunch.swift). Its doors open, the collars turn blue and loose bolts lift from the deck. The runner takes long, low-gravity bounds over the curve of Earth. The Eye is a station at the end of the orbital stairs. Its iris opens around the runway. Dive headfirst from the far edge, bring the hands together over the curve of Earth, then open out to ride the glow of re-entry through two layers of cloud. The runner flares over the trees, lands in a clearing and rolls straight into the next climb.
 
 Each circuit takes about five minutes. The districts stay in order while the terrain, obstacles and weather change. [AscentJourney.swift](src/AscentJourney.swift) compresses the distance back to Earth to fit the run. It uses a short push off the lip, acceleration to a steady dive and a five-second landing flare. [AscentOrbit.swift](src/AscentOrbit.swift) positions the station and the next forest relative to the same flight.
 
@@ -140,8 +140,6 @@ Where the route has room to turn, the runner can take three steps along a wall a
 The pace changes with the footing. On a chute the runner sits back, skims downhill on their heels and brakes into the next stairs. At an exposed shaft the runner turns sideways, feels along the wall and pauses to look down. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) uses the distance travelled to place each shoe, so both feet can stop without pausing the world clock.
 
 On an open flight she can also plant the outside shoe on a bank and cut across the old line. [AscentCut.swift](src/AscentCut.swift) turns the actual stairs by a continuous choice of angles, from about 38° to 129° either way. The camera takes a wider line to keep her feet in view.
-
-On clear stretches the runner can glance back at a pack of flying machines. The split amber lens under the ledge belongs to the same patrol. [AscentHunt.swift](src/AscentHunt.swift) times the glance and the breakaway from the available straightaway. [AscentWatchers.swift](src/AscentWatchers.swift) builds each machine in the scene.
 
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 
@@ -162,7 +160,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 17543 | 7.84–11.13 | A run up the right wall and a left swing around a timber ledge |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
 | 17543 | 14.29–17.35 | A downhill slide through the trees |
-| 17543 | 26.45–30.38 | A look over the shoulder as the pack closes in |
+| 17543 | 26.45–30.38 | An open sprint into the next bar swing |
 | 21 | 28.50–35.34 | A cat leap and pull-up leading into a bar swing |
 | 21 | 43 | Hillside houses and utility poles |
 | 17543 | 46.57–49.42 | A run along the left wall and a right swing toward the houses |

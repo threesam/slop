@@ -46,7 +46,7 @@ extension AscentSection {
         for i in (reentry ? 14:8)...(count-14) {
             let a = i-4, b = i+10
             let lane = (a-2)..<(b+3)
-            if passage?.steps.overlaps(lane) == true || pursuitRun?.overlaps(lane) == true { continue }
+            if passage?.steps.overlaps(lane) == true || sprintRun?.overlaps(lane) == true { continue }
             if obstacle != .none && (a-6...b+6).contains(hurdle) { continue }
             let crowded = crossings.filter { c in
                 let last = c.landing+(c.drop ? Self.runout : c.move == .corner ? AscentCorner.runout:0)

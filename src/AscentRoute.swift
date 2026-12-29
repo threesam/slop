@@ -111,7 +111,7 @@ struct AscentSection {
     private(set) var corner: AscentCorner?
     private(set) var cut: AscentCut?
     private(set) var passage: AscentPassage?
-    private(set) var pursuitRun: Range<Int>?
+    private(set) var sprintRun: Range<Int>?
     static let runout = 6
     var drop: Crossing? { crossings.first { $0.drop } }
     var reentry: Bool { id > 0 && Self.slot(id) == 0 }
@@ -280,7 +280,7 @@ struct AscentSection {
             if [1,7].contains(Self.slot(id)) {
                 let maximum = 24+Int(r(570)*7)
                 if let run = stretch(seed,20...maximum,from:4,to:count-5,channel:571) {
-                    pursuitRun = run
+                    sprintRun = run
                     crossings.removeAll { $0.landing+3 > run.lowerBound && $0.center-$0.span-3 < run.upperBound }
                 }
             }
@@ -355,7 +355,7 @@ struct AscentSection {
             for k in lower...upper {
                 if obstacle != .none && (k-7...k+length+5).contains(hurdle) { continue }
                 if passage?.steps.overlaps((k-3)..<(k+length+3)) == true { continue }
-                if pursuitRun?.overlaps((k-3)..<(k+length+3)) == true { continue }
+                if sprintRun?.overlaps((k-3)..<(k+length+3)) == true { continue }
                 var last = i
                 if i+1 < crossings.count && crossings[i+1].missing.lowerBound-1 < k+length {
                     let other = crossings[i+1]

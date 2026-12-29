@@ -150,30 +150,4 @@ extension Ascent.Flight {
             }
         }
     }
-
-    // The body remains behind the lens. Only the ends of two feelers
-    // sweep into peripheral vision, lit by the searchlight from behind.
-    func pursuit() {
-        let pressure = motion.pursuit
-        guard pressure > 0 else { return }
-        let frame = motion.road.frame
-        let t = motion.relative*0.49
-        for side: Float in [-1,1] {
-            let reach = pressure*(0.54+0.46*sin(t+side*1.34))
-            let start = frame.world(V(side*2.25,2.63,-6.4))
-            let middle = frame.world(V(side*2.18,1.87+0.35*cos(t),-2.3))
-            let joint = frame.world(V(side*1.66,1.60+0.36*cos(t),3.92*reach-2.7))
-            let tip = frame.world(V(side*1.19,1.04+0.19*cos(t),4.35*reach-2.48))
-            bar(start,middle,0.22,7)
-            bar(middle,joint,0.124,6)
-            bar(joint,tip,0.084,0)
-            let marker = joint+(tip-joint)*0.22
-            bar(marker,marker+(tip-joint)*0.11,0.102,2,0.97)
-            for j in -1...1 {
-                let claw = tip+frame.world(V(0.12*Float(j),-0.18,0.31))
-                bar(tip,claw,0.046)
-                bar(claw,claw+frame.world(V(-side*0.18,-0.07,-0.06)),0.028,6)
-            }
-        }
-    }
 }

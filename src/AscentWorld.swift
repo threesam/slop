@@ -45,8 +45,6 @@ extension Ascent {
                 freefall(dive)
                 return
             }
-            pursuit()
-            watchers()
             spray()
             let current = motion.road.current.id
             let first = current-AscentSection.slot(current)
@@ -105,12 +103,6 @@ extension Ascent {
                 position += (follow-position)*hold.weight
                 target += (center-target)*hold.weight
             }
-            if let h = motion.hunt, h.look > 0 {
-                let a = h.look*2.97
-                let orbit = V(-h.side*1.87*sin(a),2.42-0.49*h.look,-3.12*cos(a))
-                position += (orbit-position)*AscentCorner.ease(h.look*3)
-                target += (V(0,1.19,-1.28)-target)*h.look
-            }
             if let dive = motion.dive {
                 let pitch = 0.24+0.99*(1-dive.entry)+0.30*dive.entry*dive.tip
                 let center = V(0,0.86,0)
@@ -145,7 +137,7 @@ extension Ascent {
             let dive = motion.dive
             let glide = dive?.spread ?? 0
             let exertion = motion.sprint*(1-glide)
-            let angle: Float = gaze == nil ? 1.74 : 1.43-0.069*exertion-0.08*motion.pursuit-0.15*motion.air-0.24*glide
+            let angle: Float = gaze == nil ? 1.74 : 1.43-0.069*exertion-0.15*motion.air-0.24*glide
             let lens = angle*min(1,sqrt(aspect*1.3))
             let light = Vector(0.139*Float(cos(0.125*motion.time + motion.phase)), 0.575 + 0.03*Float(cos(motion.time*0.27)), 1)
             let sun = simd_normalize(light)
@@ -269,12 +261,7 @@ extension Ascent {
             // Unwind before finding the horizontal. A world-up cross product
             // alone would flip the sleeves as the runner looks straight down.
             let roll = motion.roll
-            var level = roll?.eyes.inverse.act(gaze.forward) ?? gaze.forward
-            if let h = motion.hunt, h.look > 0 {
-                // The arms keep pumping ahead of the chest as the head
-                // looks over one shoulder. They cannot follow the lens.
-                level = simd_quatf(angle:-h.side*2.21*h.look,axis:up).act(level)
-            }
+            let level = roll?.eyes.inverse.act(gaze.forward) ?? gaze.forward
             let across = simd_normalize(simd_cross(up,level))
             let right = roll?.eyes.act(across) ?? across
             let vertical = roll?.eyes.act(up) ?? up
@@ -287,10 +274,6 @@ extension Ascent {
                 let reach = motion.plant + motion.wall*0.45
                 var shoulder = gaze.eye + out*Float(0.20) - vertical*(0.21+0.12*motion.plant)
                     - forward*(0.15-0.21*reach)
-                if let h = motion.hunt {
-                    let root = motion.pelvis+V(0,0.45,0.23)+out*0.19
-                    shoulder += (root-shoulder)*h.look
-                }
                 shoulder += forward*(side*0.043*(motion.link?.lean ?? 0))
                 let upper = out*(0.092+0.22*jump) - vertical*(0.24-0.085*swing*swing)
                     + forward*(0.32*swing-0.052)
@@ -427,9 +410,6 @@ extension Ascent {
                 shoulder += (hold.pivot.right*0.19-shoulder)*hold.weight
             }
             if let move = motion.traverse { shoulder += (move.right*0.19-shoulder)*move.weight }
-            if let h = motion.hunt {
-                shoulder = simd_quatf(angle:h.side*0.53*h.look,axis:up).act(shoulder)
-            }
             // 3 is fabric in shadow, 4 is the dyed oilskin, 5 is retroreflective trim.
             cloth(pelvis-hip, pelvis+hip, 0.115,0.115,3)
             for i in 0...1 {
@@ -488,10 +468,7 @@ extension Ascent {
             // Tuck the chin away from the weight-bearing shoulder.
             let bow = (motion.traverse?.glance ?? 0)*0.79
             let crown = simd_normalize(curl(up+bodyFront*bow,V(-0.87*lead,0.15,0.55)))
-            var face = simd_normalize(simd_cross(bodyRight,crown))
-            if let h = motion.hunt {
-                face = simd_quatf(angle:h.side*1.85*h.look,axis:up).act(face)
-            }
+            let face = simd_normalize(simd_cross(bodyRight,crown))
             cloth(neck,neck+crown*0.075+face*0.024,0.155,0.117,4,0.78)
             let chin = neck + V(-0.035*lead,-0.035,-0.055)*tuck
             runnerHead(chin,crown,face,tuck)

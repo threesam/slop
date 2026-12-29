@@ -8,7 +8,6 @@ struct AscentMotionTests {
         var moves = Set<AscentSection.Crossing.Move>()
         var braces = 0, landings = 0
         var actions = Set<AscentSection.Obstacle>()
-        var pursuit: Float = 0
         var fastest: Double = 0
         var peak: Float = 0
         var rolls = 0, bracesOnDeck = 0, rollPeak: Float = 0
@@ -30,9 +29,6 @@ struct AscentMotionTests {
                 precondition(advance > 0.025 && advance < 0.051)
                 fastest = max(fastest,advance*144)
                 let section = run.road.current
-                pursuit = max(pursuit,run.pursuit)
-                precondition(abs(run.pursuit-previous.pursuit) < 0.012)
-                if !section.encounter { precondition(run.pursuit == 0) }
                 let weather = AscentWeather(run)
                 if previous.road.current.id != section.id {
                     let district = section.zone
@@ -145,16 +141,7 @@ struct AscentMotionTests {
                 let depth = simd_dot(target,framed.forward)
                 let vertical = simd_cross(framed.forward,framed.right)
                 let slope = simd_dot(target,vertical) / depth
-                if let hunt = run.hunt, hunt.look > 0 {
-                    precondition(run.roll == nil && run.transfer == nil && run.air == 0)
-                    if hunt.look == 1 {
-                        let lead = hunt.flight(0).center-view.eye
-                        precondition(view.forward.z < -0.86)
-                        if hunt.elapsed < hunt.duration*0.5 {
-                            precondition(simd_dot(view.forward,simd_normalize(lead)) > 0.82)
-                        }
-                    }
-                } else if let move = run.traverse {
+                if let move = run.traverse {
                     precondition(run.roll == nil && run.transfer == nil && run.air == 0)
                     if move.glance > 0.98 {
                         precondition(view.forward.y < -0.94 && view.forward.x*move.side > 0.19)
@@ -249,7 +236,7 @@ struct AscentMotionTests {
                 previous = run
             }
         }
-        precondition(pursuit == 1 && rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
+        precondition(rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 5.76)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
         precondition(moves.count == AscentSection.Crossing.Move.allCases.count && braces > 10 && landings > 100)
@@ -260,28 +247,23 @@ struct AscentMotionTests {
         precondition(visited.count == AscentSection.Kind.allCases.count)
         checkLink()
         checkCorners()
-        checkPursuit()
+        checkRunway()
         checkFlights()
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
     }
 
-    static func checkPursuit() {
+    static func checkRunway() {
         let route = AscentRoute(17543)
         for id in [1,7] {
             let section = AscentSection(route.seed,id)
-            let run = section.pursuitRun!
+            let run = section.sprintRun!
             let start = section.start+run.lowerBound
-            let passing = AscentMotion(AscentMotion.seconds(at:start+10,seed:route.seed),route)
-            let h = passing.hunt!
-            precondition(h.count >= 2 && h.look == 1)
-            let lead = h.flight(0).center
-            precondition(lead.z < -2.5 && lead.y > 0 && lead.x*h.side > 0)
-            let leave = AscentMotion(AscentMotion.seconds(at:start+run.count-2,seed:route.seed),route)
-            precondition(leave.hunt!.flight(0).center.y < -3 && leave.hunt!.flight(1).center.y > 1)
-            let next = AscentMotion(AscentMotion.seconds(at:start+run.count,seed:route.seed),route)
-            precondition(next.gaze.forward.z > 0.85)
+            for i in start..<(start+run.count) {
+                let m = AscentMotion(AscentMotion.seconds(at:i,seed:route.seed),route)
+                precondition(m.gaze.forward.z > 0.85 && m.roll == nil && m.air == 0)
+            }
         }
-        print("Ascent looks back at the pack, loses the lead machine and faces the landing")
+        print("Ascent keeps a clear, forward-facing run through the forest and hall")
     }
 
     static func checkLink() {

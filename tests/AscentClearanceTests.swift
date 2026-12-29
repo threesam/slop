@@ -202,7 +202,7 @@ struct AscentClearanceTests {
         for (seed,id) in [(UInt64(17543),1),(17543,7),(21,1),(73,7),(0,7),(149,1)] {
             let route = AscentRoute(seed)
             let s = AscentSection(route.seed,id)
-            let run = s.pursuitRun!
+            let run = s.sprintRun!
             let a = AscentMotion.seconds(at:s.start+run.lowerBound,seed:route.seed)
             let b = AscentMotion.seconds(at:s.start+run.upperBound,seed:route.seed)
             for tick in Int(60*a)...Int(60*b) {
@@ -210,11 +210,11 @@ struct AscentClearanceTests {
                     let scene = Ascent.Flight(Double(tick)/60,route,firstPerson:pov)
                     let eye = xyz(scene.camera(1.6).eye)
                     precondition(!scene.blocks.contains { obstructs(eye,$0) },
-                                 "pursuit camera at \(tick), seed \(seed), pov \(pov)")
+                                 "sprint camera at \(tick), seed \(seed), pov \(pov)")
                 }
             }
         }
-        print("Ascent over-the-shoulder look and chase orbit clear in both views")
+        print("Ascent open runs clear in both views")
 
         // The open bore must clear the last turn, including an inverted
         // return or a downhill slide before entering the lock.

@@ -191,14 +191,6 @@ struct AscentMotion {
         return blend((relative+2.52)/1.28)*blend((-relative+0.27)/1.23)
     }
 
-    var pursuit: Float {
-        let s = road.current
-        guard s.encounter && (s.kind == .shaft || s.kind == .switchback || s.kind == .fold) else { return 0 }
-        return blend((relative+18)/9)*blend((16-relative)/8)
-    }
-
-    var hunt: AscentHunt? { AscentHunt(self) }
-
     // Both cameras share this jump arc. Push off after the last foot plant,
     // then compress on the landing before resuming a normal stride.
     var side: Float { crossing?.side ?? 0 }
@@ -349,7 +341,6 @@ struct AscentMotion {
 
     var gaze: Gaze {
         let view = runningGaze
-        if let hunt, hunt.look > 0 { return hunt.glance(view) }
         if let traverse {
             let gate = AscentSection.slot(road.current.id) == 10
                 ? blend((30-Float(Double(road.current.end)-step))/10) : 0

@@ -137,7 +137,7 @@ struct AscentRouteTests {
                 if let cut = s.cut {
                     let lane = cut.start...cut.end
                     precondition(lane.allSatisfy { !s.gap($0) })
-                    precondition(lane.allSatisfy { s.passage?.steps.contains($0) != true && s.pursuitRun?.contains($0) != true })
+                    precondition(lane.allSatisfy { s.passage?.steps.contains($0) != true && s.sprintRun?.contains($0) != true })
                     precondition(((s.start+cut.plant)&1 == 0) == (cut.side > 0))
                     let entry = s.path[cut.start], exit = s.path[cut.plant+2]
                     let d = entry.local(exit.forward)
