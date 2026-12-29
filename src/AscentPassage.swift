@@ -1,8 +1,7 @@
 import Foundation
 import simd
 
-// The clock still addresses the same landings and jumps. A metre of
-// shuffling takes many more samples than a metre of sliding.
+// Vary the ground covered per tick without retiming any landings.
 struct AscentPassage {
     let start, end: Int
     let shelf: Bool
@@ -10,18 +9,21 @@ struct AscentPassage {
     var length: Int { end-start }
     var steps: Range<Int> { start..<end }
     static let wall: Float = 0.43
+    static let stride: Float = 0.755
+    var running: Bool { shelf && speed >= Self.stride }
 
     func distance(_ step: Float) -> Float {
+        if running { return Self.stride }
         let left = Float(length)-step
         if shelf {
             // Decelerate on solid footing, hesitate over the shaft, and
             // move again. Keep a nonzero tangent for the scenery frames.
             let edge = AscentCorner.ease((min(step,left)-0.4)/3.1)
             let stop = AscentCorner.ease((abs(step-Float(length)*0.51)-1.45)/1.85)
-            return 0.755+(0.006+speed*stop-0.755)*edge
+            return Self.stride+(0.006+speed*stop-Self.stride)*edge
         }
         let fast = AscentCorner.ease((step-1.4)/(0.61*Float(length)))
-        return 0.755+speed*fast*AscentCorner.ease((left-0.9)/4.1)
+        return Self.stride+speed*fast*AscentCorner.ease((left-0.9)/4.1)
     }
 
     func slope(_ step: Float) -> Float {

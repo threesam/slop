@@ -134,7 +134,10 @@ struct AscentMotionTests {
                 // immediately on recovery. Check the base shot throughout.
                 let framed = run.roll == nil && run.dive == nil ? view : run.runningGaze
                 var target = run.point(run.step+4) - framed.eye
-                if let p = section.passage, p.shelf {
+                if let p = section.passage, p.running, p.steps.contains(run.base-section.start) {
+                    precondition(run.traverse == nil, "lost running gait on a beam")
+                }
+                if let p = section.passage, p.shelf && !p.running {
                     let until = Double(section.start+p.start)-run.step
                     if (0...2.25).contains(until) { target = run.point(Double(section.start+p.end))-framed.eye }
                 }

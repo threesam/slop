@@ -13,7 +13,7 @@ extension AscentSection {
         if let landing = rollLanding, a < landing+Self.runout && b >= landing { return false }
         if let cut, (a-3...b+3).contains(cut.plant) { return false }
         if obstacle != .none && (a-4...b+4).contains(hurdle) { return false }
-        if let p = passage, p.steps.overlaps((a-1)..<(b+2)) { return false }
+        if let p = passage, !p.running, p.steps.overlaps((a-1)..<(b+2)) { return false }
         if (kind == .lift || kind == .turntable) && (a-3...b+3).contains(where: { $0 == entry || $0 == exit }) { return false }
         guard path[a].up.y > 0.999 && path[b].up.y > 0.999 &&
               simd_dot(path[a].forward,path[b].forward) > 0.74 else { return false }

@@ -137,7 +137,7 @@ The route also reserves space for a bar swing, a cat leap onto a ledge or a 3.18
 
 Where the route has room to turn, the runner can take three steps along a wall and kick across the gap. One hand catches the ledge, the other reaches around the corner and the runner swings onto stairs heading 90° away from the approach. [AscentCorner.swift](src/AscentCorner.swift) places the wall, both grip faces and the new flight. [AscentCornerMotion.swift](src/AscentCornerMotion.swift) moves the runner and both cameras around those fixed points.
 
-The pace changes with the footing. On a chute the runner sits back, skims downhill on their heels and brakes into the next stairs. At an exposed shaft the runner turns sideways, feels along the wall and pauses to look down. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) uses the distance travelled to place each shoe, so both feet can stop without pausing the world clock.
+She carries her running stride across the narrow beams above the shafts. On a chute she sits back, skims downhill on her heels and brakes into the next stairs. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) places each shoe along the slide.
 
 On an open flight she can also plant the outside shoe on a bank and cut across the old line. [AscentCut.swift](src/AscentCut.swift) turns the actual stairs by a continuous choice of angles, from about 38° to 129° either way. The camera takes a wider line to keep her feet in view.
 
@@ -168,7 +168,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 17543 | 46.57–49.42 | A run along the left wall and a right swing toward the houses |
 | 21 | 60 | The shopping strip at sundown |
 | 17543 | 70.49–74.89 | A steel chute down past the storefronts |
-| 17543 | 84.61–89.59 | A sideways crossing above a shaft |
+| 17543 | 84.61–89.59 | A run across a narrow beam above a shaft |
 | 42 | 81.66 | A courier on the other fork |
 | 21 | 101.56 | A walking foundry crossing the skyline |
 | 21 | 125.51 | Riding the lift |

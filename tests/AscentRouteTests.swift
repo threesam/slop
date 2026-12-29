@@ -148,7 +148,12 @@ struct AscentRouteTests {
                     kicks.insert(Int(cut.angle*180/Float.pi))
                 }
                 if let p = s.passage {
-                    if p.shelf { shelves += 1 } else { slides += 1 }
+                    if p.shelf {
+                        shelves += 1
+                        precondition(p.running)
+                        let span = simd_distance(s.path[p.start].p,s.path[p.end].p)
+                        precondition(abs(span-Float(p.length)*AscentPassage.stride) < 0.0002)
+                    } else { slides += 1 }
                     precondition(p.steps.allSatisfy { !s.gap($0) })
                     precondition(p.start >= 5 && p.end <= s.count-4)
                     if s.obstacle != .none { precondition(!(p.start-5...p.end+5).contains(s.hurdle)) }

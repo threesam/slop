@@ -328,7 +328,7 @@ struct AscentSection {
         let run = AscentPassage(start:steps.lowerBound,end:steps.upperBound,shelf:shelf,
                                 side:seed.draw(id,563) < 0.5 ? -1:1,
                                 grade:0.30+0.18*seed.draw(id,564),
-                                speed:shelf ? 0.092+0.021*seed.draw(id,565) : 0.37+0.38*seed.draw(id,565))
+                                speed:shelf ? AscentPassage.stride : 0.37+0.38*seed.draw(id,565))
         crossings.removeAll { $0.landing+3 > run.start && $0.center-$0.span-3 < run.end }
         run.shape(&path)
         passage = run

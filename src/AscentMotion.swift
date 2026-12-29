@@ -354,7 +354,7 @@ struct AscentMotion {
         // Look several strides ahead on the continuous route. Aiming
         // at individual treads would make the horizon jump on every step.
         var ahead = point(step+4.5)
-        if let p = road.current.passage, p.shelf {
+        if let p = road.current.passage, p.shelf && !p.running {
             let local = step-Double(road.current.start)
             let look = blend(Float(local-Double(p.start)+2.6)/2.6)*blend(Float(Double(p.end)-local)/4)
             let exit = point(Double(road.current.start+p.end))

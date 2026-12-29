@@ -15,7 +15,7 @@ struct AscentTraverse {
     var sway: Float { sin(phase*Float.pi) }
 
     init?(_ road: AscentWindow, _ local: Double) {
-        guard let p = road.current.passage else { return nil }
+        guard let p = road.current.passage, !p.running else { return nil }
         let t = Float(local-Double(p.start))
         let remaining = Float(p.length)-t
         guard t > 0 && remaining > 0 else { return nil }
