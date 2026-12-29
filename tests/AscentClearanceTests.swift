@@ -22,6 +22,24 @@ struct AscentClearanceTests {
     }
 
     static func main() {
+        // The knuckle arc and bone lengths must survive a full close,
+        // mirroring, banking and a fingertip spread.
+        for side: Float in [-1,1] {
+            for tick in 0...30 {
+                let t = Float(tick)/30
+                let rotation = simd_quatf(angle:t*Float.pi,axis:V(0,0,1))
+                let glove = AscentHand(.zero,side,rotation:rotation,curl:t,fan:1-t)
+                precondition(simd_dot(simd_cross(glove.along,glove.thumb)*side,glove.palm) > 0.999)
+                for i in 0..<4 {
+                    let d = glove.finger(i)
+                    let length = simd_distance(d.base,d.pip)+simd_distance(d.pip,d.dip)+simd_distance(d.dip,d.tip)
+                    let expected: Float = [0.93,1,0.944,0.762][i]*0.084
+                    precondition(abs(length-expected)<0.00001)
+                    if tick == 30 { precondition(simd_dot(d.tip-d.base,glove.palm) > 0.026) }
+                }
+            }
+        }
+        print("Ascent mirrored hands and finger lengths passed")
         var samples = 0
         for seed: UInt64 in [21,73,149,0,42,.max] {
             let route = AscentRoute(seed)

@@ -203,6 +203,12 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
         c = float3(1.15,1.42,1.51)*(1.-.985*failure);
     } else if (m==2.) {
         c = amber*(3.7-3.28*failure);
+    } else if (m==23.) {
+        // The thin leather edges catch much less sky than the oilskin.
+        float grain = noise((p.xy+p.z*.47)*358.);
+        float rim = powr(edge,1.7);
+        float3 glove = float3(.057,.064,.073)*(.69+grain*.37+light*.66+.33*n.y);
+        c = glove + float3(.40,.43,.44)*rim*(.13+.43*light) + .12*shine;
     } else if (m>=3. && m<=5.) {
         float rim = powr(edge,.59);
         float weave = .89 + .13*noise((p.xy+p.z*.53)*113.);

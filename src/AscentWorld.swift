@@ -186,7 +186,7 @@ extension Ascent {
             let jump = motion.air
             for side: Float in [-1,1] {
                 let out = right*side
-                let cycle = side*cos(motion.beat+0.79)
+                let cycle = side*cos(motion.beat+0.79+0.074*side+0.04*Float(sin(motion.time*1.24)))
                 let swing = cycle*(1.26-0.26*cycle*cycle)
                 let reach = motion.plant + motion.wall*0.45
                 var shoulder = gaze.eye + out*Float(0.20) - vertical*(0.21+0.12*motion.plant)
@@ -195,7 +195,7 @@ extension Ascent {
                     + forward*(0.32*swing-0.052)
                 var elbow = shoulder + simd_normalize(upper)*0.34
                 let drive = forward*Float(0.38) + vertical*(0.13+0.23*swing)
-                var forearm = simd_normalize(drive-out*0.052)
+                let forearm = simd_normalize(drive-out*0.072)
                 var wrist = elbow + forearm*0.30
                 let skid = motion.action(.slide)
                 let balance = gaze.eye+out*Float(0.41)+forward*Float(0.39)-up*Float(0.41)
@@ -229,39 +229,15 @@ extension Ascent {
                     let joint = gaze.eye+lateral*Float(0.21)-normal*Float(0.22)-gaze.forward*Float(0.13)
                     let point = dive.entry
                     let bent = joint+lateral*(0.235-0.216*point)-normal*(0.067-0.096*point)+gaze.forward*(0.245+0.079*point)
-                    let palm = bent-lateral*(0.035+0.114*point)+normal*(0.11+arc*(1-0.83*point))+gaze.forward*0.25
+                    let palm = bent-lateral*(0.035+0.103*point)+normal*(0.10+arc*(1-0.55*point)+side*0.014)+gaze.forward*0.25
                     shoulder += (joint-shoulder)*extent
                     elbow += (bent-elbow)*extent
                     wrist += (palm-wrist)*extent
                 }
-                let contact = max(brace,side == motion.side ? max(motion.plant,motion.wall) : 0)
-                let fingers = max(contact,motion.dive?.spread ?? 0)
-                forearm = simd_normalize(wrist-elbow)
-                let along = forward + (north-forward)*brace
-                forearm = simd_normalize(forearm+(along-forearm)*max(motion.reach,contact))
-                cloth(shoulder,elbow,0.105,0.078,4)
-                cloth(elbow,wrist-forearm*0.021,0.076,0.055,4)
-                cloth(wrist-forearm*0.025,wrist,0.052,0.045,3,2)
-                cloth(wrist,wrist+forearm*0.012,0.045,0.044,4)
-
-                let closed = simd_cross(forearm,right)
-                let open = right*side
-                let thumbSide = simd_normalize(closed+(open-closed)*max(brace,motion.plant*contact))
-                let palm = simd_cross(forearm,thumbSide)*side
-                cloth(wrist+forearm*0.015,wrist+forearm*0.056,0.038,0.039,3,2.2)
-                for finger in 0..<4 {
-                    let base = wrist + thumbSide*(0.031-0.020*Float(finger))
-                    let spread = thumbSide*(0.016*(1.5-Float(finger))*fingers)
-                    let tip = base + forearm*((finger == 3 ? 0.072 : 0.086)+0.043*fingers) + spread
-                    let knuckle = tip - palm*0.021
-                    cloth(base+forearm*0.041-palm*0.020,knuckle,0.015,0.013,3,2.6)
-                    cloth(knuckle,tip+palm*0.021,0.013,0.012,3,2)
-                }
-                let thumb = wrist + thumbSide*0.029 + forearm*0.030
-                let joint = thumb + forearm*0.030 + palm*0.016
-                cloth(thumb,joint,0.021,0.018,3,2.6)
-                let tip = joint + palm*Float(0.019) + forearm*Float(0.019) - thumbSide*Float(0.012)
-                cloth(joint,tip,0.018,0.014,3,2.2)
+                cloth(shoulder,elbow,0.091,0.070,4)
+                let cuff = wrist-simd_normalize(wrist-elbow)*0.048
+                cloth(elbow,cuff,0.072,0.052,4)
+                glove(side,elbow,wrist,right,vertical,forward)
             }
         }
 
@@ -335,13 +311,9 @@ extension Ascent {
                     }
                 }
                 cloth(arm,elbow,0.106,0.08,4,0.79)
-                cloth(elbow,hand,0.083,0.058,4,0.93)
+                cloth(elbow,hand-simd_normalize(hand-elbow)*0.048,0.079,0.052,4,0.93)
                 cloth(arm+(elbow-arm)*0.35,arm+(elbow-arm)*0.45,0.099,0.098,5)
-                var fingers = (hand-elbow)*Float(0.24)
-                if let roll = motion.roll, sign == lead {
-                    fingers += (roll.body.inverse.act(north)*0.078-fingers)*roll.support
-                }
-                cloth(hand,hand+fingers,0.063,0.047,3)
+                glove(sign,elbow,hand,east,up,north)
             }
             let hem = pelvis + up*0.056 - north*0.053
             cloth(hem,neck,0.188,0.225,4,1,flat:0.74)
