@@ -16,6 +16,7 @@ struct AscentMotion {
     let distance: Float
     let roll: Roll?
     let transfer: AscentTransfer?
+    let link: AscentLink?
 
     let dive: AscentDive?
 
@@ -63,6 +64,7 @@ struct AscentMotion {
         crossing = section.crossings.first { abs(local-Double($0.center)) < Double($0.span+3) }
         distance = Float(local-Double(crossing?.center ?? 0))
         transfer = AscentTransfer(crossing,road,distance,seed)
+        link = AscentLink(section,local)
         // Recovery outlasts the jump. Derive both phases from the same
         // touchdown so a cold seek can land halfway through a roll.
         if let landing = section.rollLanding {
@@ -338,7 +340,8 @@ struct AscentMotion {
         let crouch = 0.18*load + 0.24*impact + 0.37*vault + 0.24*plant
         let height = 1.46 - 0.016*cos(2*stride) + lift + climb - dipHeight - crouch
         let lean = 0.42+0.08*air-0.21*slide-0.23*reach+0.09*load-0.32*plant-0.13*wall
-        let eye = heading*lean - across*(0.022*cos(stride))
+        let shift = link?.lean ?? 0
+        let eye = heading*lean - across*(0.022*cos(stride)-0.066*shift)
             + Vector(lateral-0.09*side*wall,height,0)
 
         // Sight the landing and let the horizon bank away from the wall.
@@ -353,9 +356,10 @@ struct AscentMotion {
         let brace = 0.70*rail - 0.135*vault + (crossing?.drop == true ? 0 : 0.12*wall)
         let spot = 0.22*air + brace + 0.09*load + 0.11*impact
         let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - spot + 0.17*slide - ledge*0.49
-        let forward = heading*cos(pitch) + vertical*sin(pitch)
+        let aim = pitch + 0.039*(link?.prepare ?? 0) - 0.036*(link?.settle ?? 0)
+        let forward = heading*cos(aim) + vertical*sin(aim)
         let bank = side*(0.36*wall - 0.27*vault + 0.06*air - 0.07*impact)
-        let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048 + bank
+        let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048 + bank - 0.054*shift
         let right = across*cos(roll) + simd_cross(forward,across)*sin(roll)
         return Gaze(eye: eye, forward: forward, right: right)
     }

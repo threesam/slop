@@ -203,8 +203,33 @@ struct AscentMotionTests {
         print("\(jumps) jumps, \(contacts) boot plants, \(braces) wall brace samples")
         print("Fastest gaze change \(peak) degrees/s")
         precondition(visited.count == AscentSection.Kind.allCases.count)
+        checkLink()
         checkFlights()
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
+    }
+
+    static func checkLink() {
+        // A cat leap followed by a bar swing. Leave the catching arm
+        // loaded on exit, then change sides before the next takeoff.
+        let route = AscentRoute(21)
+        let s = AscentSection(route.seed,1)
+        let pair = s.crossings.filter { $0.hanging }
+        precondition(pair.map { $0.move } == [.mantle,.swing] && pair[0].side == -pair[1].side)
+        let start = Double(pair[0].landing)
+        let run = Double(pair[1].center-pair[1].span)-start
+        precondition((6...8).contains(run))
+        var last: Float = 0
+        for sample in 0...120 {
+            let position = start+run*Double(sample)/120
+            let link = AscentLink(s,position)
+            let shift = link?.lean ?? 0
+            precondition(abs(shift-last) < 0.06 && abs(shift) <= 1)
+            if sample == 0 || sample == 120 { precondition(shift == 0) }
+            if sample == 40 { precondition(shift*pair[0].side > 0.7) }
+            if sample == 80 { precondition(shift*pair[1].side > 0.7) }
+            last = shift
+        }
+        print("Ascent weight transfer between a ledge and bar passed")
     }
 
     static func checkFlights() {

@@ -156,6 +156,16 @@ extension Ascent {
         // or skim the steel wall as the outside boot pushes away.
         private func traverse(_ side: Float, _ shoulder: Vector, _ elbow: inout Vector,
                               _ hand: inout Vector) {
+            if let link = motion.link {
+                // Open the trailing arm for balance. Drive the next
+                // shoulder forward without changing either bone length.
+                let drive = side == link.next ? link.prepare : -link.prepare*0.56
+                let upper = elbow-shoulder, lower = hand-elbow
+                let sweep = V(side*0.11*link.settle,-0.045*link.settle,0.12*drive)
+                elbow = shoulder + simd_normalize(upper+sweep)*simd_length(upper)
+                let reach = V(side*0.07*link.settle,0.065*drive,0.045*link.prepare)
+                hand = elbow + simd_normalize(lower+reach)*simd_length(lower)
+            }
             if let hold = motion.transfer {
                 let grip = hold.lock(side)
                 // Keep each palm fixed through its own contact interval.
@@ -214,6 +224,7 @@ extension Ascent {
                 let reach = motion.plant + motion.wall*0.45
                 var shoulder = gaze.eye + out*Float(0.20) - vertical*(0.21+0.12*motion.plant)
                     - forward*(0.15-0.21*reach)
+                shoulder += forward*(side*0.043*(motion.link?.lean ?? 0))
                 let upper = out*(0.092+0.22*jump) - vertical*(0.24-0.085*swing*swing)
                     + forward*(0.32*swing-0.052)
                 var elbow = shoulder + simd_normalize(upper)*0.34
@@ -281,10 +292,12 @@ extension Ascent {
             let height = 0.48-0.09*jump-0.24*lean-0.17*skid
             let spine = Vector(0.045*twist,height,(0.28+jump*0.12+0.19*lean-0.61*skid)*(1-spread)+0.046*spread)
             var back = curl(spine,V(0,0.38,0.33))
+            back.x += 0.060*(motion.link?.lean ?? 0)
             if let hold = motion.transfer { back += (hold.chest-back)*hold.weight }
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
-            let shoulder = curl(V(0.193,0.034*twist,-0.092*gait),V(0.188,0.096*lead,0.083*lead))
+            let turn = 0.043*(motion.link?.lean ?? 0)
+            let shoulder = curl(V(0.193,0.034*twist,-0.092*gait+turn),V(0.188,0.096*lead,0.083*lead))
             // 3 is fabric in shadow, 4 is the dyed oilskin, 5 is retroreflective trim.
             cloth(pelvis-hip, pelvis+hip, 0.115,0.115,3)
             for i in 0...1 {

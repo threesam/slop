@@ -1,6 +1,34 @@
 import Foundation
 import simd
 
+// Carry a landing through the short run-up to the next obstacle. Use
+// tread coordinates so a seek into the middle has the same body language.
+struct AscentLink {
+    let settle, prepare, lean, next: Float
+
+    init?(_ s: AscentSection, _ local: Double) {
+        guard let i = s.crossings.lastIndex(where: { Double($0.landing) <= local }),
+              i+1 < s.crossings.count else { return nil }
+        let a = s.crossings[i], b = s.crossings[i+1]
+        let takeoff = b.center-b.span
+        let span = takeoff-a.landing
+        guard !a.drop, a.hanging || b.hanging, (6...13).contains(span),
+              local < Double(takeoff),
+              s.obstacle == .none || !(a.landing-4...takeoff+4).contains(s.hurdle) else { return nil }
+        let t = Float(local-Double(a.landing))/Float(span)
+        // Release the loaded shoulder, then wind the other arm through.
+        // Both pulses have zero velocity at the ends. Later takeoffs
+        // leave room for a few relaxed strides between the two impulses.
+        let strength = min(1,8/Float(span))
+        // t²(1-t)⁴ peaks at 16/729 when t is one third.
+        let shape = (Float(729)/16)*t*t*(1-t)*(1-t)*strength
+        settle = shape*(1-t)*(1-t)
+        prepare = shape*t*t
+        next = b.side
+        lean = a.side*settle+b.side*prepare
+    }
+}
+
 extension AscentSection {
     // Both the solid and the animation use this edge. A turn in the
     // approach must never drag the hand across the bar.

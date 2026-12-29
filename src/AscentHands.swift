@@ -77,6 +77,11 @@ extension Ascent.Flight {
         var orientation = AscentHand.frame(axis,right:right,up:vertical)*simd_quatf(angle:tilt,axis:north)
         var curl = 0.76+0.058*sway-0.47*motion.air
         var fan = 0.31*motion.air
+        if let link = motion.link {
+            let loose = link.settle*0.3 + (side == link.next ? 0.48:0.18)*link.prepare
+            curl -= loose
+            fan += loose*0.63
+        }
         if deck > 0 {
             let contact = (gaze == nil ? roll?.body.inverse : nil) ?? simd_quatf(angle:0,axis:east)
             orientation = simd_slerp(orientation,contact,deck)
