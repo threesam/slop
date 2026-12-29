@@ -5,6 +5,7 @@ import simd
 struct AscentMotionTests {
     static func main() {
         var jumps = 0, contacts = 0, inverted = 0
+        var supported = 0, airborne = 0
         var moves = Set<AscentSection.Crossing.Move>()
         var braces = 0, landings = 0
         var actions = Set<AscentSection.Obstacle>()
@@ -29,6 +30,27 @@ struct AscentMotionTests {
                 precondition(advance > 0.025 && advance < 0.051)
                 fastest = max(fastest,advance*144)
                 let section = run.road.current
+                if let body = run.run {
+                    if let k = body.support {
+                        let side = section.runnerFoot(k)!
+                        let foot = run.leg(side).foot
+                        precondition(!run.gap(k) && !run.skippedStride(k))
+                        precondition(simd_distance(foot,run.planted(k,side)) < 0.0001,
+                                     "a supporting shoe slid at \(run.step)")
+                        supported += 1
+                    } else if body.weight == 1, let last = previous.run,
+                              last.support == nil && last.weight == 1 {
+                        let dt: Float = 1.0/144
+                        let a = previous.road.frame, b = run.road.frame
+                        let from = a.p + a.world(previous.pelvis)
+                        let to = b.p + b.world(run.pelvis)
+                        let gravity = SIMD3<Float>(0,-9.81,0)
+                        let prediction = from+last.velocity*dt+gravity*(0.5*dt*dt)
+                        precondition(simd_distance(to,prediction) < 0.0002, "airborne drift at \(run.step)")
+                        precondition(simd_distance(last.velocity+gravity*dt,body.velocity) < 0.0002)
+                        airborne += 1
+                    }
+                }
                 let weather = AscentWeather(run)
                 if previous.road.current.id != section.id {
                     let district = section.zone
@@ -239,6 +261,8 @@ struct AscentMotionTests {
                 previous = run
             }
         }
+        precondition(supported > 10000 && airborne > 5000)
+        print("\(supported) planted and \(airborne) ballistic samples checked at 144 Hz")
         precondition(rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 5.76)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")

@@ -389,7 +389,10 @@ extension Ascent {
         func runner() {
             let spread = motion.dive?.spread ?? 0
             let stride = (1-spread)*(1-(motion.transfer?.weight ?? 0))
-            let beat = motion.beat, gait = cos(beat+0.87)*stride, twist = cos(beat)*stride
+            let beat = motion.beat, twist = cos(beat)*stride
+            let counter = motion.run?.drive ?? 0
+            let contact = motion.run?.weight ?? 0
+            let gait = (cos(beat+0.87)*(1-contact)+counter*contact)*stride
             let jump = motion.air
             let pelvis = motion.pelvis+(V(0,0.88,0)-motion.pelvis)*spread
             let tuck = motion.roll?.tuck ?? 0, lead = motion.roll?.side ?? 0
@@ -426,7 +429,8 @@ extension Ascent {
                 let arm = neck + shoulder*sign
                 // Drive the opposite shoulder with the lead knee. Keep
                 // the elbow bent as the hand passes the hip on recovery.
-                let drive = sign*cos(beat+0.87+sign*0.064)
+                let swing = cos(beat+0.87+sign*0.064)
+                let drive = sign*(swing+(counter-swing)*contact)
                 let upper: Float = -0.24+0.81*drive
                 let lower: Float = 1.62+0.78*drive
                 let out = sign*(0.125+0.63*jump)

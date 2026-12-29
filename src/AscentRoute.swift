@@ -517,6 +517,11 @@ struct AscentSection {
     // Move the same contacts used by feet, camera and steelwork. The turntable
     // locks before the runner looks across the seam. The lift only rises once
     // both feet are aboard, and reaches its landing before the exit comes up.
+    func liftTravel(at step: Double) -> Float {
+        let age = Float(step-Double(start+entry))
+        return liftHeight*AscentCorner.ease((age-2.5)/Float(length-9))
+    }
+
     func mounted(at step: Double) -> Self {
         guard kind == .lift || kind == .turntable else { return self }
         let age = Float(step-Double(start+entry))
@@ -526,7 +531,7 @@ struct AscentSection {
         }
         var result = self
         if kind == .lift {
-            let y = liftHeight*smooth((age-2.5)/(Float(length)-9))
+            let y = liftTravel(at:step)
             result.travel = y
             for i in entry...count { result.path[i].p.y += i < exit ? y : liftHeight }
         } else {

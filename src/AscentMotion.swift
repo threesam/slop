@@ -18,6 +18,7 @@ struct AscentMotion {
     let transfer: AscentTransfer?
     let link: AscentLink?
     let traverse: AscentTraverse?
+    let run: AscentRun?
 
     let dive: AscentDive?
 
@@ -59,6 +60,7 @@ struct AscentMotion {
         (step,sprint) = Self.clock(seconds,seed,phase)
         base = Int(floor(step))
         road = route.window(step)
+        run = AscentRun(seconds,step,road,seed)
         let section = road.current
         dive = AscentDive(section,seed,seconds)
         let local = step-Double(section.start)
@@ -322,7 +324,7 @@ struct AscentMotion {
         return (p+(skate-p)*slide,pitch+(0.03-pitch)*slide)
     }
 
-    var beat: Float { strideBeat }
+    var beat: Float { run?.phase ?? strideBeat }
     var pelvis: Vector {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
@@ -330,6 +332,7 @@ struct AscentMotion {
             + Vector(0.05*steer,-0.152*push,0)
         if let traverse { return hips+(traverse.hips-hips)*traverse.weight }
         if let transfer { return hips+(transfer.hips-hips)*transfer.weight }
+        if let run { return hips+(run.pelvis-hips)*run.weight }
         return hips + (Vector(0,0.46,-0.15)-hips)*(roll?.tuck ?? 0)
     }
     var hip: Vector {
@@ -414,7 +417,23 @@ struct AscentMotion {
     func leg(_ side: Int) -> (root: Vector, knee: Vector, foot: Vector, pitch: Float) {
         let sign: Float = side == 0 ? -1 : 1
         let root = pelvis + hip*sign
-        var (foot,pitch) = ankle(side)
+        var foot: Vector, pitch: Float
+        if let run {
+            let boot = side == 0 ? run.left:run.right
+            foot = boot.point
+            pitch = boot.pitch
+            let follow = run.footWeight(side,step,road.current)
+            if follow < 1 {
+                let (other,angle) = ankle(side)
+                foot += (other-foot)*(1-follow)
+                pitch += (angle-pitch)*(1-follow)
+            }
+            if run.support.flatMap({ road.current.runnerFoot($0) }) != side {
+                foot.y += AscentRun.clearance(foot,pitch,road,base)
+            }
+        } else {
+            (foot,pitch) = ankle(side)
+        }
         let length = simd_distance(root,foot)
         if length > 0.919 { foot = root+(foot-root)*(0.919/length) }
         let v = foot-root, dir = simd_normalize(v)
