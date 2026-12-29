@@ -118,7 +118,11 @@ extension Ascent.Flight {
             let ledge = s.passage?.shelf == true && s.passage?.steps.overlaps((i-2)..<(next+2)) == true
             let turn = s.atCorner(i,next) || ledge
             let margin: Float = turn ? 5.65:0
-            let cut = turn || s.crossings.contains { $0.missing.overlaps(i..<next) }
+            // Leave the first bank beyond a tall face recessed too.
+            // Otherwise its uphill slab can extend over the lower grips.
+            let cut = turn || s.crossings.contains {
+                $0.missing.overlaps(i..<next) || ($0.move == .climb && ($0.landing...$0.landing+4).contains(i))
+            }
             let paved = street.shops.blend(key)
             let ground: Float = motion.random(key,516) < paved ? 15 : 12
             if !ledge {

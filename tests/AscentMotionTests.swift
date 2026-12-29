@@ -67,6 +67,10 @@ struct AscentMotionTests {
                             let h = run.transfer!
                             precondition(h.lock(h.lead) > 0.94 && h.lock(-h.lead) == 0)
                             precondition(h.hips.y < h.pivot.p.y-0.59)
+                        } else if crossing.move == .climb {
+                            let hold = run.transfer!
+                            precondition(hold.lock(hold.lead) == 1 && hold.lock(-hold.lead) < 0.05)
+                            precondition(hold.hips.y < hold.pivot.p.y-0.87)
                         } else if crossing.hanging {
                             let hold = run.transfer!
                             precondition(hold.lock(-1) == 1 && hold.lock(1) == 1)
@@ -278,11 +282,21 @@ struct AscentMotionTests {
 
     static func checkLink() {
         // A cat leap followed by a bar swing. Leave the catching arm
-        // loaded on exit, then change sides before the next takeoff.
+        // loaded on exit, then wind up for the next takeoff.
         let route = AscentRoute(21)
         let s = AscentSection(route.seed,1)
         let pair = s.crossings.filter { $0.hanging }
-        precondition(pair.map { $0.move } == [.mantle,.swing] && pair[0].side == -pair[1].side)
+        precondition(pair.map { $0.move } == [.mantle,.swing])
+        var leads = Set<Float>()
+        for seed in 0..<64 {
+            for id in 0...3 {
+                let crossings = AscentSection(AscentSeed(value:UInt64(seed)),id).crossings
+                for (a,b) in zip(crossings,crossings.dropFirst()) where a.hanging && b.hanging {
+                    leads.insert(a.side*b.side)
+                }
+            }
+        }
+        precondition(leads == [-1,1])
         let start = Double(pair[0].landing)
         let run = Double(pair[1].center-pair[1].span)-start
         precondition((6...8).contains(run))

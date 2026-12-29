@@ -221,8 +221,8 @@ struct AscentRouteTests {
                             precondition((0.17...0.91).contains(stride))
                             precondition(simd_dot(a.forward,b.forward) > 0.95)
                         } else {
-                            let width: Float = hold.move == .swing ? 6.25 : 3.28
-                            let rise: Float = hold.move == .swing ? 0.38 : 1.86
+                            let width: Float = hold.move == .swing ? 6.25 : hold.move == .climb ? 2.77 : 3.28
+                            let rise: Float = hold.move == .swing ? 0.38 : hold.move == .climb ? 3.18 : 1.86
                             precondition(abs(stride*Float(hold.span*2)-hypot(width,rise)) < 0.001)
                         }
                     } else { precondition((0.63...1.2).contains(stride)) }

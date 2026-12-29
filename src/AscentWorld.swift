@@ -207,7 +207,7 @@ extension Ascent {
                 let lead = side == hold.lead
                 let kick = hold.corner?.arm(side) ?? hold.pivot.world(V(side*0.23,lead ? -0.06:-0.28,lead ? 0.43:0.21))
                 hand += (shoulder+kick-hand)*hold.weight
-                hand += (wrist-hand)*grip
+                hand += (wrist-hand)*(hold.scaling ? hold.load : grip)
                 var out = hold.pivot.world(V(side,-0.18,-0.43))
                 if let corner = hold.corner {
                     // Keep the elbow inside the running lane. Lift the

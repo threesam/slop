@@ -95,7 +95,21 @@ struct AscentClearanceTests {
                             let local = scene.motion.road.frame.p+wrist
                             let grip = s.anchor(c)
                             let offset = grip.local(local-grip.p)
-                            precondition(simd_length(offset) < 0.30)
+                            var pin = side
+                            if h.scaling {
+                                let rung = ((0.038-offset.y)/AscentTransfer.spacing).rounded()
+                                precondition((0...3).contains(rung))
+                                let z: Float = rung == 0 ? -0.068:-0.168
+                                let target = V(side*0.22,0.038-rung*0.42,z)
+                                precondition(simd_distance(offset,target) < 0.00005)
+                                let cap = wrist+grip.world(V(0,-0.08,0.104))
+                                let wall: Float = s.zone == .forest ? 10:6
+                                precondition(scene.blocks.contains { $0.center.w == wall && obstructs(cap,$0) })
+                                precondition(!scene.blocks.contains {
+                                    $0.center.w == wall && obstructs(cap-grip.forward*0.28,$0)
+                                })
+                                pin *= 1+rung
+                            } else { precondition(simd_length(offset) < 0.30) }
                             if let turn = h.corner {
                                 let line = turn.line
                                 let approach = s.path[line.start]
@@ -114,21 +128,21 @@ struct AscentClearanceTests {
                                 let free = cap-approach.world(line.orient(finger*0.26))
                                 precondition(!scene.blocks.contains { obstructs(free,$0) })
                             }
-                            if let fixed = pins[side] { precondition(simd_distance(local,fixed) < 0.00005) }
-                            pins[side] = local
+                            if let fixed = pins[pin] { precondition(simd_distance(local,fixed) < 0.00005) }
+                            pins[pin] = local
                         }
                     }
                 }
-                precondition(pins.count == 2)
+                precondition(pins.count == (c.move == .climb ? 5:2))
                 grips.insert(c.move)
             }
         }
-        precondition(grips == [.swing,.mantle,.corner] && stagger > 15)
+        precondition(grips == [.swing,.mantle,.climb,.corner] && stagger > 15)
         print("Ascent staggered grips, fixed palms and camera clearance passed in both views")
 
         // A curved verge, an inside house and a lower factory truss used
         // to intrude on different parts of the turn, including the chase.
-        for (seed,id) in [(UInt64(73),0),(73,2),(4,7),(42,1),(73,10)] {
+        for (seed,id) in [(UInt64(73),0),(73,2),(4,7),(0,1),(73,10)] {
             let route = AscentRoute(seed)
             let s = AscentSection(route.seed,id)
             let c = s.corner!

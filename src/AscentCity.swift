@@ -80,6 +80,15 @@ extension Ascent.Flight {
             } else {
                 box(grip-y*1.68+z*0.32,V(s.width+0.26,3.33,0.64),tone,x:x,z:z)
                 box(grip-y*0.065+z*0.105,V(s.width+0.34,0.13,0.21),tone,1.48,x:x,z:z)
+                if crossing.move == .climb {
+                    for rung in 1...6 {
+                        let hand = rung%2 == 1 ? crossing.side : -crossing.side
+                        let point = grip-y*(Float(rung)*AscentTransfer.spacing)+x*(hand*0.22)
+                        let width: Float = rung == 4 ? 0.91 : 0.54
+                        box(point-y*0.063-z*0.048,V(width,0.126,0.11),tone,1.43,x:x,z:z)
+                        box(point-y*0.036-z*0.105,V(0.21,0.04,0.012),5,1.1,x:x,z:z)
+                    }
+                }
                 for side: Float in [-1,1] {
                     let mark = grip+x*(side*0.25)-y*0.06-z*0.005
                     box(mark,V(0.23,0.035,0.02),5,x:x,z:z)
@@ -89,7 +98,7 @@ extension Ascent.Flight {
         }
         if s.zone == .forest {
             switch crossing.move {
-            case .leap, .swing, .mantle, .corner: break
+            case .leap, .swing, .mantle, .climb, .corner: break
             case .vault:
                 let rail = p+y*(AscentSection.Crossing.railHeight-0.09)
                 box(rail,V(s.width,0.18,0.22),10,x:x,y:y,z:z)
@@ -123,7 +132,7 @@ extension Ascent.Flight {
             }
         }
         switch crossing.move {
-        case .leap, .swing, .mantle, .corner: break
+        case .leap, .swing, .mantle, .climb, .corner: break
         case .vault:
             let rail = p+y*AscentSection.Crossing.railHeight
             let half = s.width*0.43

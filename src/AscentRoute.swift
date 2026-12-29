@@ -87,16 +87,16 @@ struct AscentSection {
     // Coordinates are local tread numbers. The launch and landing are
     // intact steps. The intervening space belongs to the manoeuvre.
     struct Crossing {
-        enum Move: CaseIterable { case leap, vault, wall, swing, mantle, corner }
+        enum Move: CaseIterable { case leap, vault, wall, swing, mantle, climb, corner }
         let center: Int
         let move: Move
         let side: Float
         var drop = false
         var lowGravity = false
-        var hanging: Bool { move == .swing || move == .mantle || move == .corner }
+        var hanging: Bool { move == .swing || move == .mantle || move == .climb || move == .corner }
         var span: Int {
             if move == .corner { return AscentCorner.span }
-            if move == .mantle { return 6 }
+            if move == .mantle || move == .climb { return 6 }
             if move == .swing || lowGravity { return 5 }
             return move == .wall || drop ? 3 : 2
         }
@@ -306,7 +306,7 @@ struct AscentSection {
                 let k = 10+j*((count-21)/3)+Int(r(310+j)*3)
                 let wall = zone == .eye ? j == 0 : j == 1+Int(r(318)*2)
                 crossings.append(Crossing(center:k,move:wall ? .wall:.leap,
-                                          side:j%2 == 0 ? sign:-sign,lowGravity:true))
+                                          side:seed.draw(start+k,419) < 0.5 ? 1:-1,lowGravity:true))
             }
         }
     }
@@ -378,8 +378,8 @@ struct AscentSection {
     // flow together with a short run-up between the release and next catch.
     private mutating func planHolds(_ seed: AscentSeed) {
         guard kind == .trail || kind == .factory || kind == .viaduct else { return }
-        let mantle = (seed.draw(id/2,402) < 0.5) == (id%2 == 0)
-        let style: Crossing.Move = mantle ? .mantle : .swing
+        let wall: Crossing.Move = seed.draw(id,423) < 0.56 ? .climb : .mantle
+        let style: Crossing.Move = seed.draw(id,402) < 0.47 ? wall : .swing
         let order = crossings.indices.sorted {
             seed.draw(start+crossings[$0].center,403) < seed.draw(start+crossings[$1].center,403)
         }
@@ -388,8 +388,7 @@ struct AscentSection {
             let old = crossings[index]
             if old.drop || old.center < 17 || old.center > count-15 { continue }
             if let first, abs(first-index) != 1 || seed.draw(id,404) > 0.44 { continue }
-            let move = first == nil ? style : (style == .swing ? .mantle : .swing)
-            let lead = first.map { -crossings[$0].side } ?? old.side
+            let move = first == nil ? style : (style == .swing ? wall : .swing)
             var center = old.center
             if let first {
                 // Store the follow-up a few running strides from the first
@@ -398,6 +397,11 @@ struct AscentSection {
                 let run = 6+Int(seed.draw(id,405)*3)
                 center = crossings[first].center+direction*(run+11)
             }
+            // Follow the approach where it bends. On straight runs each
+            // hold keeps its own lead, even after a same-side release.
+            guard (4...count-4).contains(center) else { continue }
+            let bend = simd_dot(path[center-4].right,path[center+4].forward)
+            let lead: Float = abs(bend) > 0.09 ? (bend > 0 ? 1:-1) : old.side
             let c = Crossing(center:center,move:move,side:lead)
             let a = c.center-c.span, b = c.landing
             guard a > 6 && b < count-5 && (!reentry || a > Self.runout+5) else { continue }
@@ -411,8 +415,8 @@ struct AscentSection {
             guard simd_dot(path[a].forward,path[b].forward) > 0.981 else { continue }
             // Time spent hanging consumes stride addresses without
             // stretching the gap. Everything beyond it moves as a unit.
-            let length: Float = move == .mantle ? 3.28 : 6.25
-            let height: Float = move == .mantle ? 1.86 : 0.38
+            let length: Float = move == .swing ? 6.25 : move == .climb ? 2.77 : 3.28
+            let height: Float = move == .swing ? 0.38 : move == .climb ? 3.18 : 1.86
             let axis = simd_normalize(path[a].forward+path[b].forward)
             let span = axis*length+AscentVector(0,height,0)
             let delta = path[a].p+span-path[b].p

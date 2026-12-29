@@ -16,7 +16,7 @@ struct AscentLink {
               local < Double(takeoff),
               s.obstacle == .none || !(a.landing-4...takeoff+4).contains(s.hurdle) else { return nil }
         let t = Float(local-Double(a.landing))/Float(span)
-        // Release the loaded shoulder, then wind the other arm through.
+        // Release the loaded shoulder, then wind up for the next catch.
         // Both pulses have zero velocity at the ends. Later takeoffs
         // leave room for a few relaxed strides between the two impulses.
         let strength = min(1,8/Float(span))
@@ -25,7 +25,7 @@ struct AscentLink {
         settle = shape*(1-t)*(1-t)
         prepare = shape*t*t
         next = b.side
-        lean = a.side*settle+b.side*prepare
+        lean = a.side == b.side ? a.side*(settle+prepare)*0.69 : a.side*settle+b.side*prepare
     }
 }
 
@@ -48,7 +48,8 @@ extension AscentSection {
 // advancing while the pelvis can stop, pendulate or pull up over a lip.
 struct AscentTransfer {
     typealias V = AscentVector
-    let swing: Bool
+    static let spacing: Float = 0.42
+    let swing, scaling: Bool
     let corner: AscentCornerMotion?
     let lead, t, weight, load: Float
     let pivot: AscentPose
@@ -63,6 +64,7 @@ struct AscentTransfer {
         guard let c, c.hanging, abs(distance) < Float(c.span) else { return nil }
         let section = road.current
         lead = c.side
+        scaling = c.move == .climb
         t = 0.5+distance/(2*Float(c.span))
         if c.move == .corner, let line = section.corner {
             let step = distance+Float(c.span)
@@ -95,7 +97,21 @@ struct AscentTransfer {
         let atEnd = reference.local(landing-reference.p)+V(0,0.77,0)
         let body: V
         let lean: V
-        if swing {
+        if scaling {
+            // Jump to the lowest grip. Transfer weight from shoe to
+            // opposite hand three times before the final press-out.
+            let q = min(1,u/0.224)
+            let stroke = max(0,min(3,(u-0.224)/0.11))
+            let press = Self.ease((u-0.554)/0.26)
+            let drive = Self.ease((u-0.71)/0.29)
+            let x = lead*0.081*cos(stroke*Float.pi)*(1-drive)
+            let height = (stroke-3)*Self.spacing-0.755
+            let hang = V(x,height,-0.53-0.033*sin(stroke*Float.pi))
+            let jump = atStart+(hang-atStart)*q+V(0,1.34*q*(1-q),0)
+            body = jump+V(0,1.1*press+0.425*drive,0.16*press+0.75*drive)
+            lean = V(-x*0.47,0.46-0.19*press,0.15+0.19*press)
+            load = Self.ease((u-0.10)/0.12)*Self.ease((0.84-u)/0.13)
+        } else if swing {
             // Project the incoming velocity onto the tangent. The pelvis
             // travels along the arc, with its fastest pass under the bar.
             let radius: Float = 0.975+0.014*r
@@ -135,6 +151,14 @@ struct AscentTransfer {
 
     func lock(_ side: Float) -> Float {
         if let corner { return corner.lock(side) }
+        if scaling {
+            func pin(_ start: Float, _ end: Float) -> Float {
+                Self.ease((t-start)/0.034)*Self.ease((end-t)/0.034)
+            }
+            return side == lead
+                ? pin(0.19,0.393)+pin(0.41,0.61)+pin(0.625,0.741)
+                : pin(0.30,0.502)+pin(0.52,0.718)
+        }
         let delay: Float = side == lead ? 0 : 0.048
         let reach = Self.ease((t-(swing ? 0.08:0.14)-delay)/0.16)
         let release = Self.ease(((swing ? 0.838:0.88)-t-delay)/0.12)
@@ -143,6 +167,17 @@ struct AscentTransfer {
 
     func wrist(_ side: Float) -> V {
         if let corner { return corner.wrist(side) }
+        if scaling {
+            let front = side == lead
+            let reach = Self.ease((t-(front ? 0.359:0.468))/0.086)
+            let top = front ? Self.ease((t-0.576)/0.083) : 0
+            let first = front ? 0 : 1-Self.ease((t-0.22)/0.11)
+            let rung = (front ? 3:Float(2))+first-2*reach-top
+            let lift = sin(Float.pi*(reach+top))
+            let edge = min(1,rung)
+            let offset = V(side*0.22,0.038-rung*Self.spacing,-0.068-0.10*edge-abs(lift)*0.12)
+            return pivot.p+pivot.world(offset)
+        }
         let x = side*(side == lead ? 0.265:0.211)
         return pivot.p+pivot.world(V(x,swing ? 0.014:0.038,swing ? -0.082:-0.068))
     }
@@ -150,6 +185,21 @@ struct AscentTransfer {
     func leg(_ side: Float) -> V {
         if let corner { return corner.leg(side) }
         let front = side == lead
+        if scaling {
+            // Both boots hit the wall below the first grip. Unweight
+            // one at a time, retract it from the face and plant higher.
+            let beat = Self.ease((t-(front ? 0.32:0.21))/0.123)
+            let rise = Self.ease((t-(front ? 0.545:0.435))/0.151)
+            let rung = (front ? Float(5):6)-2*beat-2*rise
+            let z = -0.22-0.19*abs(sin((beat+rise)*Float.pi))
+            let shoe = pivot.p+pivot.world(V(side*0.19,0.091-rung*Self.spacing,z))
+            let tuck = hips+pivot.world(V(side*0.21,-0.42,0.11))
+            let press = Self.ease((t-0.127)/0.115)
+            let clear = pivot.p+pivot.world(V(side*0.25,0.31,-0.24))
+            let up = Self.ease((t-(front ? 0.672:0.613))/0.16)
+            let over = Self.ease((t-(front ? 0.82:0.76))/0.14)
+            return tuck+(shoe-tuck)*press+(clear-shoe)*up+pivot.forward*(over*0.50)
+        }
         if swing {
             let sweep = sin((t-0.43)*6.3)
             return hips+pivot.world(V(side*0.15,front ? -0.57:-0.69,sweep*0.39+(front ? 0.14:-0.09)))
@@ -176,7 +226,8 @@ struct AscentTransfer {
         }
         let look = swing ? Self.ease((t-0.21)/0.39) : Self.ease((t-0.55)/0.31)
         let catchUp = Self.ease((t-0.225)/0.15)
-        let pitch: Float = swing ? 0.46-0.71*look : 0.33+0.42*catchUp-1.01*look
+        let pitch: Float = scaling ? 0.47+0.20*catchUp-0.93*look :
+            swing ? 0.46-0.71*look : 0.33+0.42*catchUp-1.01*look
         let aim = pivot.world(V(0.12*lead*sin(6.28*t),sin(pitch),cos(pitch)))
         let bank = lead*0.15*sin(7.2*t)*load
         // Lead the shoulders as the bar passes overhead. Keep enough
