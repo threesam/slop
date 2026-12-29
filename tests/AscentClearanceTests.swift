@@ -39,6 +39,21 @@ struct AscentClearanceTests {
         }
         print("Ascent camera clearance passed at \(samples) positions")
 
+        // In this shutdown both yards use the same stair pattern as the
+        // next two halls. Probe the space above the runner for an actual roof.
+        let shuttered = AscentRoute(17543)
+        for id in 5...8 {
+            let s = AscentSection(shuttered.seed,id)
+            precondition(s.quiet && s.kind == .factory)
+            let mid = AscentMotion.seconds(at:s.start+s.count/2,seed:shuttered.seed)
+            let scene = Ascent.Flight(mid,shuttered,firstPerson:true)
+            let roof = stride(from:Float(4),through:12,by:0.2).contains { y in
+                scene.blocks.contains { obstructs(V(0,y,0),$0) }
+            }
+            precondition(roof == (s.zone == .interior),"wrong roof in \(s.zone)")
+        }
+        print("Ascent shutdown keeps both pipe yards open and both halls covered")
+
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.
         var shoulders = Set<Float>(), contacts = 0

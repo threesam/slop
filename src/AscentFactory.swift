@@ -22,12 +22,9 @@ extension Ascent.Flight {
         let s = parcel.section
         let width = 5.2+6.9*motion.random(s.id,96)
         let height = 6.4+5.15*motion.random(s.id,97)
-        let hall = s.zone == .interior
-        let sealed = hall ? AscentSection.slot(s.id) == 7 : motion.random(s.id,98) < 0.44
-        let first = s.quiet || hall ? 0 : s.entry
-        let last = s.quiet || hall ? s.count : s.exit
-        for k in stride(from:first,to:last,by:5) {
-            let next = min(last,k+5)
+        let sealed = AscentSection.slot(s.id) == 7
+        for k in stride(from:0,to:s.count,by:5) {
+            let next = min(s.count,k+5)
             let a = parcel.origin+s.path[k].p
             let b = parcel.origin+s.path[next].p
             let center = (a+b)*0.5

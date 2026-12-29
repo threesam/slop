@@ -152,7 +152,9 @@ extension Ascent.Flight {
         let mid = (s.entry+s.exit)/2
         let p = parcel.origin+s.path[mid].p
         let key = s.id
-        if s.kind == .factory && s.zone != .outskirts { factory(parcel) }
+        // A shutdown also uses the quiet factory stair pattern outdoors.
+        // Only the interior parcels own roofs and walls.
+        if s.zone == .interior { factory(parcel) }
         if simd_length_squared(p) < 109*109 {
             machinery(parcel)
             if s.encounter {
