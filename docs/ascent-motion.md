@@ -16,6 +16,10 @@ Use seed `17543` and the default third-person camera. The times below are second
 
 [AscentStride.swift](../src/AscentStride.swift) looks ahead to the next safe foothold. Two long steps cover four treads, so the same foot still leads into a turn or jump. [AscentMotion.swift](../src/AscentMotion.swift) uses those contacts to position the hips, knees and boots. The poses are calculated from the route and time, with no recorded animation library. [AscentProfile.swift](../src/AscentProfile.swift) tracks the wall from the side on selected climbs.
 
+For a visual reference, watch [Ubisoft’s comparison of parkour in Assassin’s Creed Unity and on a real course](https://www.youtube.com/watch?v=IAuDn3X-BpI). Then watch the order of the movement in Ascent. Her head turns toward the exit first, the shoulders follow, and the hips pivot over the bank. Before a climb she starts her reach on the last stride. Once her hand takes her weight, the fixed handhold controls the wrist.
+
+The street jump at 56.15 seconds is a useful check on the legs. The foot that pushes off trails the other knee, then swings through to meet the landing tread. Watch the shoulder roll that follows the drop.
+
 To inspect the climb and an open stride at the same resolution, run these from the repository root after building.
 
 ```sh

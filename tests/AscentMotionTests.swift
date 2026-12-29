@@ -251,8 +251,45 @@ struct AscentMotionTests {
         checkLink()
         checkCorners()
         checkRunway()
+        checkApproach()
         checkFlights()
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
+    }
+
+    static func checkApproach() {
+        var turns = Set<Float>(), feet = Set<Int>(), catches = 0
+        for seed: UInt64 in [17543,21,73,149,0,42] {
+            let route = AscentRoute(seed)
+            func sample(_ k: Int) -> AscentMotion {
+                AscentMotion(AscentMotion.seconds(at:k,seed:route.seed),route)
+            }
+            for id in 0...10 {
+                let section = AscentSection(route.seed,id)
+                if let cut = section.cut {
+                    let k = section.start+cut.plant
+                    let early = sample(k-2), pivot = sample(k)
+                    precondition(early.exitYaw*cut.side > 0.2 && abs(early.hipYaw) < 0.001)
+                    precondition(pivot.hipYaw*cut.side > 0.05 && abs(sample(k+2).exitYaw) < 0.001)
+                    turns.insert(cut.side)
+                }
+                for c in section.crossings {
+                    let k = section.start+c.center
+                    if c.hanging && c.move != .corner {
+                        precondition(sample(k-c.span-1).gather > 0.48)
+                        precondition(sample(k-c.span+2).gather == 0)
+                        catches += 1
+                    }
+                    guard c.move == .leap && !c.lowGravity else { continue }
+                    let side = section.runnerFoot(k+c.span)!
+                    let out = sample(k-1), back = sample(k+1)
+                    precondition(out.leg(side).foot.z < out.leg(1-side).foot.z)
+                    precondition(back.leg(side).foot.z > back.leg(1-side).foot.z)
+                    feet.insert(side)
+                }
+            }
+        }
+        precondition(turns.count == 2 && feet.count == 2 && catches > 0)
+        print("Ascent spots both turns, prepares for catches and cycles both landing feet")
     }
 
     static func checkRunway() {

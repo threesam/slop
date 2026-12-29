@@ -403,10 +403,17 @@ extension Ascent {
             back.x += 0.060*(motion.link?.lean ?? 0)
             if let hold = motion.transfer { back += (hold.chest-back)*hold.weight }
             if let move = motion.traverse { back += (move.spine-back)*move.weight }
+            let look = motion.exitYaw
+            let gather = motion.gather
+            let yaw = look*0.58*AscentCorner.ease((motion.cutAge+3.1)/1.93)-0.24*motion.side*gather
+            let across = V(cos(yaw),0,-sin(yaw))
+            back.x += 0.065*sin(yaw)
+            back.z += 0.042*gather
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
             let turn = 0.043*(motion.link?.lean ?? 0)
             var shoulder = curl(V(0.18,0.014*twist,0.058*gait+turn),V(0.188,0.096*lead,0.083*lead))
+            shoulder = across*shoulder.x+up*shoulder.y+simd_cross(across,up)*shoulder.z
             if let hold = motion.transfer, hold.corner != nil {
                 shoulder += (hold.pivot.right*0.19-shoulder)*hold.weight
             }
@@ -425,6 +432,18 @@ extension Ascent {
                 let out = sign*(0.125+0.63*jump)
                 var elbow = arm+simd_normalize(V(out,-cos(upper),sin(upper)))*0.326
                 var hand = elbow+simd_normalize(V(-0.21*sign,-cos(lower),sin(lower)))*0.293
+                if gather > 0, let c = motion.crossing {
+                    let grip = motion.road.current.anchor(c)
+                    let point = grip.p+grip.right*(sign*0.22)
+                    let aim = motion.road.frame.local(point-motion.road.frame.p)-arm
+                    let lead = sign == c.side
+                    let drive = lead ? simd_normalize(aim) : V(sign*0.32,-0.57,-0.76)
+                    let upper = simd_normalize(drive+V(sign*0.18,-0.50,0))
+                    let lower = simd_normalize(drive+V(-sign*0.18,0.69,0.30))
+                    let forearm = hand-elbow
+                    elbow = arm+simd_normalize((elbow-arm)*(1-gather)+upper*(0.326*gather))*0.326
+                    hand = elbow+simd_normalize(forearm*(1-gather)+lower*(0.293*gather))*0.293
+                }
                 let balance = pelvis+Vector(sign*0.46,-0.12,-0.17)
                 hand += (balance-hand)*skid
                 elbow += (arm+Vector(sign*0.19,-0.2,-0.1)-elbow)*skid
@@ -464,7 +483,7 @@ extension Ascent {
                 bodyRight = simd_normalize(east+(hold.pivot.right-east)*hold.weight)
             } else if let move = motion.traverse {
                 bodyRight = simd_normalize(east+(move.right-east)*move.weight)
-            } else { bodyRight = east }
+            } else { bodyRight = across }
             let bodyFront = simd_cross(bodyRight,up)
             let hem = pelvis + up*0.056 - bodyFront*0.053
             let waist = hem+(neck-hem)*0.32
@@ -474,7 +493,8 @@ extension Ascent {
             // Tuck the chin away from the weight-bearing shoulder.
             let bow = (motion.traverse?.glance ?? 0)*0.79
             let crown = simd_normalize(curl(up+bodyFront*bow,V(-0.87*lead,0.15,0.55)))
-            let face = simd_normalize(simd_cross(bodyRight,crown))
+            let headRight = look == 0 && gather == 0 ? bodyRight : V(cos(look),0,-sin(look))
+            let face = simd_normalize(simd_cross(headRight,crown))
             cloth(neck,neck+crown*0.075+face*0.024,0.155,0.117,4,0.78)
             let chin = neck + V(-0.035*lead,-0.035,-0.055)*tuck
             runnerHead(chin,crown,face,tuck)

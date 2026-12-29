@@ -297,6 +297,9 @@ struct AscentMotion {
             let sweep = -crossing.side*0.29*vault
             let tuck = Vector(sign*0.12+sweep,-0.47+0.27*vault,0.22*lead+0.12*vault)
             var foot = pelvis+tuck
+            if crossing.move == .leap && !crossing.lowGravity {
+                foot = leapFoot(crossing,side)
+            }
             if crossing.move == .wall && lead > 0 {
                 let brace = blend((0.98-abs(distance))/0.68)
                 let shoe = Vector(crossing.side*(AscentSection.Crossing.wallX-0.064),0.63+crossing.extraLift,0)
@@ -330,7 +333,9 @@ struct AscentMotion {
         return hips + (Vector(0,0.46,-0.15)-hips)*(roll?.tuck ?? 0)
     }
     var hip: Vector {
-        let base = Vector(0.103,0,0.048*sin(beat)*(1-(roll?.tuck ?? 0)))
+        let yaw = hipYaw
+        let swing = 0.048*sin(beat)*(1-(roll?.tuck ?? 0))
+        let base = Vector(0.103*cos(yaw)+swing*sin(yaw),0,swing*cos(yaw)-0.103*sin(yaw))
         if let traverse { return base+(traverse.right*0.103-base)*traverse.weight }
         guard let hold = transfer, hold.corner != nil else { return base }
         return base+(hold.pivot.right*0.103-base)*hold.weight
@@ -413,7 +418,8 @@ struct AscentMotion {
         let length = simd_distance(root,foot)
         if length > 0.919 { foot = root+(foot-root)*(0.919/length) }
         let v = foot-root, dir = simd_normalize(v)
-        var plane = Vector(0.077*sign,0,1)
+        let yaw = hipYaw
+        var plane = Vector(0.077*sign+sin(yaw),0,cos(yaw))
         if let traverse {
             let bend = traverse.path.shelf ? Vector(traverse.side,0,0.36) : Vector(0.21*sign,1,0.26)
             plane += (bend-plane)*traverse.weight

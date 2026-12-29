@@ -29,6 +29,45 @@ extension AscentSection {
 }
 
 extension AscentMotion {
+    // Spot the exit with the head, then open the chest and finally
+    // pivot the hips over the outside shoe. Subtract the current heading
+    // so the twist unwinds as the road itself turns.
+    var exitYaw: Float {
+        guard let cut = road.current.cut, (-4...2).contains(cutAge) else { return 0 }
+        let exit = road.frame.local(road.current.path[cut.plant+2].forward)
+        let ahead = atan2(exit.x,exit.z)
+        return max(-1.04,min(1.04,ahead))*AscentCorner.ease((cutAge+4)/2.7)
+            * AscentCorner.ease((2-cutAge)/0.8)
+    }
+
+    // The hand starts travelling toward the next hold on the approach.
+    // Release this cue before the grip solver locks either wrist.
+    var gather: Float {
+        guard let c = crossing, c.hanging && c.move != .corner else { return 0 }
+        let age = distance+Float(c.span)
+        return AscentCorner.ease((age+2.25)/2.24)*AscentCorner.ease((1.32-age)/1.18)
+    }
+
+    var hipYaw: Float {
+        exitYaw*0.27*AscentCorner.ease((cutAge+1.8)/1.65)
+    }
+
+    // The push-off shoe trails briefly, then cycles underneath the hips
+    // and reaches for its own landing. The other knee leads the leap.
+    func leapFoot(_ c: AscentSection.Crossing, _ side: Int) -> Vector {
+        let u = 0.5+0.5*distance/Float(c.span)
+        let k = road.current.start+c.landing
+        let lands = road.current.runnerFoot(k) == side
+        let cycle = AscentCorner.ease((u-0.16)/0.59)
+        let sweep = (cycle*2-1)*(lands ? Float(1) : -1)
+        let tuck = sin(u*Float.pi)
+        let toe = Vector(side == 0 ? -0.126:0.126,-0.52+0.086*tuck,0.31*sweep)
+        let flight = pelvis+toe
+        guard lands else { return flight }
+        let reach = AscentCorner.ease((u-0.64)/0.31)
+        return flight+(planted(k,side)-flight)*reach
+    }
+
     // Two contacts for the same shoe can be two, three or four treads
     // apart. Find each from the immutable route even on a cold seek.
     func contacts(_ side: Int) -> (Int,Int) {
