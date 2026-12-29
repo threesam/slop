@@ -188,7 +188,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 
 [AscentRoute.swift](src/AscentRoute.swift) generates a bounded neighbourhood around the runner. Both cameras and the moving stairs share those foot positions. Tune the stride and weather in [AscentMotion.swift](src/AscentMotion.swift), the drive assemblies in [AscentMachines.swift](src/AscentMachines.swift) and the rare sightings in [AscentEncounters.swift](src/AscentEncounters.swift). One climb in each pair goes through a shuttered district. The next lift or turntable restarts the machinery.
 
-For camera clearance, hand placement, repetition and replay checks, see the [Ascent pre-mortem](docs/ascent-premortem.md).
+See [Reading the run](docs/ascent-motion.md) for animation references and five moments to study on seed `17543`. The [Ascent pre-mortem](docs/ascent-premortem.md) covers camera clearance, hand placement, repetition and replay checks.
 
 ## A fireside mod
 
