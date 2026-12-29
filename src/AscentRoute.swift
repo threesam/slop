@@ -52,6 +52,9 @@ struct AscentSection {
         case switchyard, shaft, switchback, fold, turntable, lift, factory, viaduct
     }
 
+    enum Obstacle: CaseIterable { case none, duck, slide, ledge }
+    let obstacle: Obstacle
+    let hurdle: Int
     let id, start, count: Int
     let kind: Kind
     let sign, width, rise: Float
@@ -95,6 +98,16 @@ struct AscentSection {
             entry = 12+Int(7*r(5))
             exit = count-13-Int(6*r(6))
         }
+        if kind == .factory || kind == .viaduct {
+            hurdle = count/2 - 9 + Int(r(17)*18)
+            obstacle = [Obstacle.duck,.slide,.ledge][Int(r(18)*3)]
+        } else if kind == .lift && count-exit >= 19 {
+            hurdle = count-10
+            obstacle = .ledge
+        } else {
+            hurdle = count/2
+            obstacle = .none
+        }
         path.reserveCapacity(count+1)
         let vertical = AscentVector(0,1,0)
         let span = Float(length)
@@ -136,7 +149,9 @@ struct AscentSection {
             path.append(contact)
             let tangent = basis(Float(i)+0.5)
             let onWall = kind == .fold && (entry..<exit).contains(i)
-            let height: Float = onWall ? 0 : rise
+            let skid = obstacle == .slide && abs(i-hurdle) <= 5
+            let vault = obstacle == .ledge && i == hurdle-1
+            let height: Float = onWall || skid ? 0 : rise + (vault ? 0.44 : 0)
             p += tangent.forward * (kind == .switchyard ? 0.674 : 0.755) + tangent.up*height
         }
         if kind == .switchyard {

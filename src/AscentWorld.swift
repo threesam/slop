@@ -38,7 +38,8 @@ extension Ascent {
         private func chase() -> AscentMotion.Gaze {
             let past = motion.road.sample(motion.step-5.9)
             let yaw = Float(sin(motion.time*0.51 + motion.phase))
-            let eye = motion.road.frame.local(past.p+past.up*2.42+past.right*yaw*0.46)
+            let low = motion.action(.slide)+motion.action(.duck)
+            let eye = motion.road.frame.local(past.p+past.up*(2.42-0.83*low)+past.right*yaw*0.46)
             let look = motion.point(motion.step+1.6)+up*1.30
             let forward = simd_normalize(look-eye)
             let right = simd_normalize(simd_cross(up,forward))
@@ -51,7 +52,8 @@ extension Ascent {
             let view = AscentMotion.Gaze(eye: frame.world(relative.eye),
                                          forward: frame.world(relative.forward),
                                          right: frame.world(relative.right))
-            let lens: Float = (gaze == nil ? 1.74 : 1.47) * min(1, sqrt(aspect*1.3))
+            let angle: Float = gaze == nil ? 1.74 : 1.47-0.069*motion.sprint
+            let lens = angle*min(1,sqrt(aspect*1.3))
             let light = Vector(0.139*Float(cos(0.125*motion.time + motion.phase)), 0.575 + 0.03*Float(cos(motion.time*0.27)), 1)
             let sun = simd_normalize(light)
             return View(eye: Row(view.eye,Float(motion.time.truncatingRemainder(dividingBy: 4096))),
@@ -102,9 +104,22 @@ extension Ascent {
                 let shoulder = gaze.eye + out*Float(0.20) - up*Float(0.21) - forward*Float(0.15)
                 let upper = out*(0.092+0.22*jump) - up*(0.24-0.085*swing*swing)
                     + forward*(0.32*swing-0.052)
-                let elbow = shoulder + simd_normalize(upper)*0.34
-                let forearm = simd_normalize(forward*0.38 + up*(0.13+0.23*swing) - out*0.052)
-                let wrist = elbow + forearm*0.30
+                var elbow = shoulder + simd_normalize(upper)*0.34
+                let drive = forward*Float(0.38) + up*(0.13+0.23*swing)
+                var forearm = simd_normalize(drive-out*0.052)
+                var wrist = elbow + forearm*0.30
+                let skid = motion.action(.slide)
+                let balance = gaze.eye+out*Float(0.41)+forward*Float(0.39)-up*Float(0.41)
+                elbow += (shoulder+out*Float(0.21)-up*Float(0.20)-elbow)*skid
+                wrist += (balance-wrist)*skid
+                if motion.reach > 0 {
+                    let target = motion.grip(side)
+                    let brace = target+up*0.26-forward*0.17
+                    elbow += (brace-elbow)*motion.reach
+                    wrist += (target-wrist)*motion.reach
+                }
+                forearm = simd_normalize(wrist-elbow)
+                forearm = simd_normalize(forearm+(forward-forearm)*motion.reach)
                 cloth(shoulder,elbow,0.105,0.078,4)
                 cloth(elbow,wrist-forearm*0.021,0.076,0.055,4)
                 cloth(wrist-forearm*0.025,wrist,0.052,0.045,3,2)
@@ -131,7 +146,10 @@ extension Ascent {
         func runner() {
             let beat = motion.beat, gait = sin(beat), twist = cos(beat)
             let jump = motion.lift/0.215, pelvis = motion.pelvis
-            let neck = pelvis + Vector(0.045*twist,0.48-0.09*jump,0.28+jump*0.12)
+            let duck = motion.action(.duck), skid = motion.action(.slide)
+            let lean = duck+motion.action(.ledge)
+            let height = 0.48-0.09*jump-0.24*lean-0.17*skid
+            let neck = pelvis + Vector(0.045*twist,height,0.28+jump*0.12+0.19*lean-0.61*skid)
             let back = neck - pelvis
             let hip = motion.hip
             let shoulder = Vector(0.193,0.034*twist,-0.092*gait)
@@ -150,8 +168,17 @@ extension Ascent {
 
                 let arm = neck + shoulder*sign
                 let swing = sign * cos(beat + 0.79)
-                let elbow = arm + simd_normalize(Vector(sign*(0.091+0.35*jump), -0.24+0.11*swing*swing+jump*0.11, swing*0.32-0.10))*0.34
-                let hand = elbow + simd_normalize(Vector(-sign*0.115,0.12 + swing*0.32,0.25+swing*0.15))*0.30
+                var elbow = arm + simd_normalize(Vector(sign*(0.091+0.35*jump), -0.24+0.11*swing*swing+jump*0.11, swing*0.32-0.10))*0.34
+                var hand = elbow + simd_normalize(Vector(-sign*0.115,0.12 + swing*0.32,0.25+swing*0.15))*0.30
+                let balance = pelvis+Vector(sign*0.46,-0.12,-0.17)
+                hand += (balance-hand)*skid
+                elbow += (arm+Vector(sign*0.19,-0.2,-0.1)-elbow)*skid
+                if motion.reach > 0 {
+                    let target = motion.grip(sign)
+                    let brace = (arm+target)*0.5+Vector(sign*0.11,0.08,-0.13)
+                    hand += (target-hand)*motion.reach
+                    elbow += (brace-elbow)*motion.reach
+                }
                 cloth(arm,elbow,0.106,0.08,4,0.79)
                 cloth(elbow,hand,0.083,0.058,4,0.93)
                 cloth(arm+(elbow-arm)*0.35,arm+(elbow-arm)*0.45,0.099,0.098,5)
@@ -167,8 +194,8 @@ extension Ascent {
             let pack = pelvis + back*0.64 - north*0.176
             cloth(pack-back*0.23,pack+back*0.20,0.145,0.151,3,1.45,flat:0.62)
             for s: Float in [-1,1] {
-                let strap = east*(0.10*s)
-                bar(pack+strap-back*0.23-north*0.068,pack+strap+back*0.18-north*0.068,0.026,3)
+                let strap = pack+east*(0.10*s)-north*Float(0.068)
+                bar(strap-back*0.23,strap+back*0.18,0.026,3)
             }
             let lamp = pack + back*0.14 - north*0.097
             bar(lamp-east*0.054,lamp+east*0.054,0.024,2)
@@ -227,6 +254,7 @@ extension Ascent {
 
         // Short ballistic splashes start from the actual boot contact.
         func spray() {
+            if motion.action(.slide) > 0.3 { return }
             for i in (motion.base-2)...(motion.base+1) where !motion.gap(i) {
                 let t = Float(motion.step+0.21-Double(i))/4.1
                 if t <= 0 || t > 0.44 { continue }

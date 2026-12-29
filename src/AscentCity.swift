@@ -76,6 +76,7 @@ extension Ascent.Flight {
         let key = s.id
         if simd_length_squared(p) < 99*99 {
             machinery(parcel)
+            obstruction(parcel)
             if s.kind == .viaduct { gantry(key,p) }
             if s.kind == .switchyard {
                 for j in [1,3] {
@@ -105,6 +106,39 @@ extension Ascent.Flight {
                 cable(post,post+V(side == 0 ? -2:2,6,-18),2.6,0.045)
                 cable(post+east*0.41,post+V(side == 0 ? -2:2,6,-18),2.2,0.033)
             }
+        }
+    }
+
+    private func obstruction(_ parcel: Parcel) {
+        let s = parcel.section
+        guard s.obstacle != .none else { return }
+        let pose = s.path[s.hurdle]
+        let x = pose.right, z = pose.forward
+        let p = pose.p+parcel.origin
+        if s.obstacle == .ledge {
+            box(p-up*0.43,V(s.width+0.14,0.84,0.76),7,x:x,z:z)
+            box(p-up*0.054-z*0.354,V(s.width,0.105,0.12),6,x:x,z:z)
+            let stripe = p-up*Float(0.18)-z*Float(0.384)
+            for i in -3...3 {
+                box(stripe+x*(Float(i)*0.29),V(0.19,0.04,0.018),2,0.29,x:x,z:z)
+            }
+            return
+        }
+        // Cut away the lintel once it passes between the rear lens and the runner.
+        if gaze == nil && motion.step > Double(s.start+s.hurdle)+1.8 { return }
+        let slide = s.obstacle == .slide
+        let gate = p+up*(slide ? 0.97:1.32)
+        let depth: Float = slide ? 2.34:0.57
+        box(gate+up*0.87,V(s.width+1.9,1.74,depth),7,x:x,z:z)
+        let rim = gate+up*0.075-z*depth*0.5
+        box(rim,V(s.width+2.1,0.15,0.13),6,x:x,z:z)
+        for k in -6...6 {
+            box(rim+x*(Float(k)*0.29)-z*0.07,V(0.19,0.048,0.04),2,0.52,x:x,z:z)
+        }
+        for side: Float in [-1,1] {
+            let foot = p+x*side*(s.width*0.5+0.46)
+            bar(foot-up*3,foot+up*5.6,0.38,7)
+            bar(foot+up*4,foot+up*7,0.17,6)
         }
     }
 

@@ -7,6 +7,7 @@ struct AscentMotion {
     typealias Vector = SIMD3<Float>
     let time, step, phase: Double
     let base: Int
+    let sprint: Float
     let seed: AscentSeed
     let road: AscentWindow
 
@@ -14,9 +15,46 @@ struct AscentMotion {
         time = t
         seed = route.seed
         phase = Double(seed.draw(0,89))*17
-        step = t * 4.1 + 0.36 * sin(0.94*t) + 0.8 * sin(0.21*t + phase)
+        // A burst borrows time from a longer recovery. The clock and its
+        // derivative agree at the boundaries, so seeking is still O(1).
+        let block = Int(floor(t/17))
+        let u = (t-Double(block)*17)/17
+        let onset = 0.1+Double(seed.draw(block,85))*0.46
+        let effort = Double(seed.draw(block,86))
+        let v = max(0,min(1,(u-onset)/0.31))
+        let burst = v*v*(3-2*v) - u*u*(3-2*u)
+        sprint = Float(4*v*(1-v)*effort)
+        step = t*4.1 + 0.28*sin(0.94*t) + 0.6*sin(0.21*t+phase) + 7.0*effort*burst
         base = Int(floor(step))
         road = route.window(step)
+    }
+
+    var relative: Float { Float(step-Double(road.current.start+road.current.hurdle)) }
+
+    private func blend(_ x: Float) -> Float {
+        let t = min(1,max(0,x))
+        return t*t*(3-2*t)
+    }
+
+    func action(_ obstacle: AscentSection.Obstacle) -> Float {
+        guard road.current.obstacle == obstacle else { return 0 }
+        return blend((relative+4)/2.6)*blend((3.8-relative)/2.6)
+    }
+
+    // The eyes follow a longer arc than the abrupt 66 cm change of footing.
+    var climb: Float {
+        guard road.current.obstacle == .ledge else { return 0 }
+        return 0.44*(blend((relative+2.4)/3.9)-min(1,max(0,relative+1)))
+    }
+
+    func grip(_ side: Float) -> Vector {
+        let ledge = road.contact(road.current.start+road.current.hurdle)
+        return road.frame.local(ledge.p + ledge.world(Vector(side*0.33,0.053,-0.20)))
+    }
+
+    var reach: Float {
+        guard road.current.obstacle == .ledge else { return 0 }
+        return blend((relative+2.52)/1.28)*blend((-relative+0.27)/1.23)
     }
 
     var lift: Float {
@@ -61,18 +99,24 @@ struct AscentMotion {
         let a = planted(k,side), b = planted(k+2,side)
         var p = a + (b-a)*ease
         p.x += (side == 0 ? -1 : 1) * (swing*0.042)
-        p.y += swing*(0.40 + 0.12*cos(s*Float.pi)) + 0.30*skip
+        let high = max(0,b.y-a.y-0.54)
+        p.y += swing*(0.40 + 0.12*cos(s*Float.pi) + 0.66*high) + 0.30*skip
         p.z += -swing*0.13 + skip*0.25
         // Keep the sole parallel to the planted tread as gravity turns.
         let normal = road.frame.local(road.contact(k).up)
         let landing = road.frame.local(road.contact(k+2).up)
         let tilt = normal + (landing-normal)*ease
         let pitch = atan2(tilt.z,tilt.y) + swing*(0.32 + 0.27*cos(s*Float.pi))
-        return (p,pitch)
+        let slide = action(.slide)
+        let skate = Vector(side == 0 ? -0.14:0.14,0.105,side == 0 ? 0.64:0.48)
+        return (p+(skate-p)*slide,pitch+(0.03-pitch)*slide)
     }
 
     var beat: Float { Float((step.truncatingRemainder(dividingBy: 2)-0.12)*Double.pi) }
-    var pelvis: Vector { Vector(-cos(beat)*0.042, 0.768-0.034*cos(beat*2)+lift,0) }
+    var pelvis: Vector {
+        let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
+        return Vector(-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip,0)
+    }
     var hip: Vector { Vector(0.103,0,0.048*sin(beat)) }
 
     struct Gaze {
@@ -88,8 +132,11 @@ struct AscentMotion {
         let across = simd_cross(vertical,heading)
         let stride = beat
         let jump = lift/0.215
-        let eye = heading*(0.42+0.07*jump) - across*(0.022*cos(stride))
-            + vertical*(1.46 - 0.016*cos(2*stride) + 0.13*jump)
+        let slide = action(.slide), duck = action(.duck)
+        let dipHeight = 0.48*duck + 0.84*slide + 0.30*action(.ledge) + 0.14*reach
+        let height = 1.46 - 0.016*cos(2*stride) + 0.13*jump + climb - dipHeight
+        let eye = heading*(0.42+0.07*jump-0.21*slide-0.23*reach) - across*(0.022*cos(stride))
+            + vertical*height
 
         // Check the landing on approach, then lift the gaze for takeoff.
         var dip: Float = 0
@@ -98,9 +145,9 @@ struct AscentMotion {
             dip = 0.057*f*f
         }
         let grade = atan2(ahead.y,simd_length(Vector(ahead.x,0,ahead.z)))
-        let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - dip
+        let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - dip + 0.17*slide - reach*0.49
         let forward = heading*cos(pitch) + vertical*sin(pitch)
-        let roll = 0.008*cos(stride) + 0.013*heading.x
+        let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048
         let right = across*cos(roll) + simd_cross(forward,across)*sin(roll)
         return Gaze(eye: eye, forward: forward, right: right)
     }
