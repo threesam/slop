@@ -89,7 +89,6 @@ float3 haze(float3 ray, constant View& v) {
     float3 sun = mix(float3(.83,.78,.63),float3(1.25,.67,.34),v.district.y);
     return mix(mist,sun,scatter*(1.-v.district.w));
 }
-float3 skyColor(float3 ray, constant View& v);
 
 // Intersect the view ray with a rising jet at the pipe mouth. Use actual
 // scene depth so a glove or a passing girder hides the steam behind it.
@@ -256,11 +255,10 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     float mist = 1.-exp(-.027*max(0.,dist-5.));
     float3 fogColor = mix(haze(ray,v)*.76,float3(.042,.077,.125),v.orbit.x);
     c = mix(c*i.paint.y,fogColor,mist*(1.-.84*v.orbit.x));
-    // At the streaming boundary the fog must converge to the actual sky,
-    // including the clouds and the light behind them.
-    float far = 80.+v.orbit.w*52.;
-    if (dist>27.) c = mix(c,skyColor(ray,v),smoothstep(27.,far,dist));
-    return half4(half3(steam(c,ray,dist,v)),1);
+    // Resolve premultiplied coverage with MSAA. This also fades the far
+    // boundary without shading the planet for every overlapping branch.
+    float coverage = 1.-smoothstep(27.,80.+v.orbit.w*52.,dist);
+    return half4(half3(steam(c,ray,dist,v)*coverage),half(coverage));
 }
 
 float3 groundSky(float3 ray, constant View& v) {
@@ -370,18 +368,18 @@ float3 skyColor(float3 ray, constant View& v) {
     return sky;
 }
 
-fragment half4 sky(float4 p [[position]], constant View& v [[buffer(1)]]) {
-    float2 xy = (p.xy/v.size.xy-.5)*float2(2.,-2.);
-    float3 ray = normalize(v.forward.xyz + v.right.xyz*(xy.x/v.right.w) + v.up.xyz*(xy.y/v.up.w));
-    return half4(half3(steam(skyColor(ray,v),ray,100.,v)),1);
-}
-
 fragment half4 lens(float4 p [[position]], constant View& v [[buffer(1)]],
                     texture2d<half> image [[texture(0)]]) {
     constexpr sampler filtered(filter::linear, address::clamp_to_edge);
     float2 size = float2(image.get_width(),image.get_height());
     float2 uv = p.xy/size;
-    float3 c = float3(image.sample(filtered,uv).rgb);
+    float4 scene = float4(image.sample(filtered,uv));
+    float3 c = scene.rgb;
+    if (scene.a < 1.) {
+        float2 xy = (uv-.5)*float2(2.,-2.);
+        float3 ray = normalize(v.forward.xyz + v.right.xyz*(xy.x/v.right.w) + v.up.xyz*(xy.y/v.up.w));
+        c += (1.-scene.a)*steam(skyColor(ray,v),ray,100.,v);
+    }
     float3 bloom = 0.;
     for(int j=0;j<12;++j) {
         float a = float(j)*2.4;

@@ -15,7 +15,7 @@ final class Ascent {
     }
     private let route: AscentRoute
     private let firstPerson: Bool
-    private let geometry, sky, finish: MTLRenderPipelineState
+    private let geometry, finish: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let samples: Int
     private var color, depth, output, msaa: MTLTexture?
@@ -38,7 +38,6 @@ final class Ascent {
             return try! device.makeRenderPipelineState(descriptor: d)
         }
         geometry = pipeline("solidVertex", "material", depth: true)
-        sky = pipeline("screen", "sky", depth: true)
         finish = pipeline("screen", "lens", depth: false)
         let d = MTLDepthStencilDescriptor()
         d.isDepthWriteEnabled = true
@@ -73,7 +72,8 @@ final class Ascent {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = msaa ?? color
         if samples > 1 { pass.colorAttachments[0].resolveTexture = color }
-        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0,0,0,0)
         pass.colorAttachments[0].storeAction = samples > 1 ? .multisampleResolve : .store
         pass.depthAttachment.texture = depth
         pass.depthAttachment.loadAction = .clear
@@ -94,8 +94,6 @@ final class Ascent {
         }
         draw(world.rounded, vertices: 12 * 7 * 6)
         draw(world.blocks, vertices: 36)
-        enc.setRenderPipelineState(sky)
-        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         enc.endEncoding()
 
         let grade = MTLRenderPassDescriptor()

@@ -14,6 +14,8 @@ Imagine the run looks good for a minute, then the viewer loses the stairs, sees 
 
 **The frames arrive unevenly.** Check actual presentation intervals at native resolution, including long gaps and skips. A fast still render cannot establish sustained pacing. A missing timing response leaves an unmeasured interval.
 
+**The canopy stalls the dive.** Check seed 21 around 289–291 seconds. Distant trees overlap across the whole frame. Resolve their coverage first and shade the sky once per visible pixel. Check the branch edges against the clouds as well as GPU time.
+
 ## Cinematics
 
 **The jump feels like a cut.** Watch seed 21 from 243 to 260 seconds in first person. The iris should open ahead, pass overhead and recede during the backward glance. After the dive, the trail visible between the pines at 291 seconds should stay in place through the landing. Check the body pitch and the flare in chase view.
