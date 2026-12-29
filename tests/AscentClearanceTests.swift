@@ -42,7 +42,7 @@ struct AscentClearanceTests {
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.
         var shoulders = Set<Float>(), contacts = 0
-        for (seed,ticks) in [(UInt64(21),970...1045),(73,925...1000)] {
+        for (seed,ticks) in [(UInt64(42),166...255),(21,555...641)] {
             let route = AscentRoute(seed)
             for tick in ticks {
                 let t = Double(tick)/60

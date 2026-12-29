@@ -49,6 +49,24 @@ struct AscentMotion {
 
     var relative: Float { Float(step-Double(road.current.start+road.current.hurdle)) }
 
+    // Geometry belongs to its parcel. Light and weather ease across each
+    // boundary while both neighbourhoods are visible.
+    func weight(_ zone: AscentSection.Zone) -> Float {
+        let section = road.current
+        let inside = section.zone == zone ? Float(1) : 0
+        let since = Float(step-Double(section.start))
+        let until = Float(Double(section.end)-step)
+        if since < 18 {
+            let previous: Float = AscentSection.zone(section.id-1) == zone ? 1 : 0
+            return previous + (inside-previous)*blend((since+18)/36)
+        }
+        if until < 18 {
+            let next: Float = AscentSection.zone(section.id+1) == zone ? 1 : 0
+            return next + (inside-next)*blend((until+18)/36)
+        }
+        return inside
+    }
+
     private static func ease(_ x: Float) -> Float {
         let t = min(1,max(0,x))
         return t*t*(3-2*t)
@@ -338,7 +356,9 @@ struct AscentWeather {
         wind = 0.78*(change(104)-0.5)+0.1*gust
         let shutdown = motion.seed.shutdown(s.id)
         let covered: Float
-        if s.quiet {
+        if s.zone == .interior {
+            covered = 1
+        } else if s.quiet {
             let enter = s.id == shutdown.lowerBound ? ease(local/5) : 1
             let leave = s.id == shutdown.upperBound-1 ? ease((Float(s.count)-local)/5) : 1
             covered = enter*leave
@@ -347,7 +367,8 @@ struct AscentWeather {
         } else {
             covered = 0
         }
-        rain = (1-covered)*(0.14+0.86*change(105))
+        let wild = motion.weight(.forest)
+        rain = (1-covered)*(0.14+0.86*change(105))*(1-wild*0.83)
         let strike = 19 + 41*motion.random(s.id,106)
         let dt = local-strike
         let charge = motion.random(s.id,107)

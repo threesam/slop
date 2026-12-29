@@ -74,15 +74,15 @@ if cmp -s "$tmp/first" "$tmp/next" ||
 fi
 # A live worker joining during an inversion must draw the very same frame
 # as a cold seek, even after visiting another neighbourhood first.
-printf '0 0\n2920 0\n' | PIXEL_SEED=73 ./build/slop --ascent --driven --raw 320 180 60 0 0 now > "$tmp/inversion"
+printf '0 0\n12390 0\n' | PIXEL_SEED=4 ./build/slop --ascent --driven --raw 320 180 60 0 0 now > "$tmp/inversion"
 tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
-PIXEL_SEED=73 ./build/slop --ascent --raw 320 180 60 1 48.666666666666664 12 > "$tmp/cold"
+PIXEL_SEED=4 ./build/slop --ascent --raw 320 180 60 1 206.5 12 > "$tmp/cold"
 cmp "$tmp/cold" "$tmp/joined"
 # Rejoin at the inverted part of a shoulder roll after a long seek.
 for view in --ascent --ascent-chase; do
-  printf '0 0\n1008 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/roll"
+  printf '0 0\n600 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/roll"
   tail -c $((320 * 180 * 4)) "$tmp/roll" > "$tmp/joined"
-  PIXEL_SEED=21 ./build/slop "$view" --raw 320 180 60 1 16.8 12 > "$tmp/cold"
+  PIXEL_SEED=21 ./build/slop "$view" --raw 320 180 60 1 10 12 > "$tmp/cold"
   cmp "$tmp/cold" "$tmp/joined"
 done
 echo "Ascent motion, seeds, replay, late joins, viewpoints and scene selection passed"

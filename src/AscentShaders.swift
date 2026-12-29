@@ -1,7 +1,7 @@
 let ascentShaderSource = #"""
 #include <metal_stdlib>
 using namespace metal;
-struct View { float4 eye, right, up, forward, light, size, storm, vent; };
+struct View { float4 eye, right, up, forward, light, size, storm, vent, district; };
 struct Solid { float4 center, x, y, z, surface; };
 struct Point {
     float4 pos [[position]];
@@ -40,7 +40,14 @@ vertex Point solidVertex(uint id [[vertex_id]], uint instance [[instance_id]],
     Solid s = solids[instance];
     float2 uv = corners[id%6];
     float3 p,n;
-    if (s.y.w == 0.) {
+    if (s.y.w == 2.) {
+        float a = (float(id/6)+uv.x)*(PI/3.);
+        float b = (float(id/6)+.5)*(PI/3.);
+        float f = uv.y;
+        float radius = mix(1.,.12,f);
+        p = float3(cos(a)*radius,2.*f-1.,sin(a)*radius);
+        n = normalize(float3(cos(b),.44,sin(b)));
+    } else if (s.y.w == 0.) {
         int side = id/6;
         int k = side/2;
         p = n = float3(0.);
@@ -75,24 +82,14 @@ vertex Point solidVertex(uint id [[vertex_id]], uint instance [[instance_id]],
 
 float3 haze(float3 ray, constant View& v) {
     float scatter = powr(saturate(dot(ray,v.light.xyz)),11.);
-    return mix(float3(.235,.303,.318),float3(.83,.78,.63),scatter);
+    float3 mist = mix(float3(.235,.303,.318),float3(.32,.443,.389),v.district.x);
+    mist = mix(mist,float3(.37,.345,.41),v.district.y);
+    mist = mix(mist,float3(.397,.286,.235),v.district.z);
+    mist = mix(mist,float3(.085,.134,.14),v.district.w);
+    float3 sun = mix(float3(.83,.78,.63),float3(1.25,.67,.34),v.district.y);
+    return mix(mist,sun,scatter*(1.-v.district.w));
 }
 float3 skyColor(float3 ray, constant View& v);
-
-// A soft moving band of warm light catches the mist below the aperture.
-float3 beam(float3 ray, constant View& v) {
-    float3 light = v.light.xyz;
-    if (dot(ray,light) <= .12) return 0.;
-    float3 axis = normalize(cross(float3(0,1,0),light));
-    float t = v.eye.w*(2.*PI/4096.);
-    float2 q = float2(dot(ray,axis),dot(ray,cross(light,axis)))/max(.1,dot(ray,light));
-    q -= float2(.024*sin(v.forward.w+t*385.),.009*cos(t*476.));
-    float along = saturate(-q.y);
-    float width = .003+.127*along;
-    float off = abs(q.x - along*(1.31*sin(t*313. + v.forward.w)));
-    float fog = (1.-smoothstep(width*.12,width*1.6,off))*smoothstep(.0,.036,along);
-    return float3(.59,.30,.084)*fog*exp(-4.3*along);
-}
 
 // Intersect the view ray with a rising jet at the pipe mouth. Use actual
 // scene depth so a glove or a passing girder hides the steam behind it.
@@ -128,7 +125,62 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     float3 glint = float3(.44,.54,.56);
     float shine = powr(saturate(dot(reflect(ray,n),l)),22.);
     float failure = smoothstep(.05,.97,v.storm.w*1.42-.014*dist);
-    if (m==9.) {
+    if (m==10.) {
+        float2 bark = float2(p.x+p.z,p.y);
+        float ridges = noise(bark*float2(26.,1.8))+.32*noise(bark*float2(86.,13.));
+        c = mix(float3(.04,.027,.023),float3(.22,.147,.093),ridges);
+        c *= .43+.84*light+.36*edge;
+        c += float3(.055,.063,.018)*smoothstep(.64,.82,noise(bark*4.));
+    } else if (m==11.) {
+        // Branches grow from the trunk outwards. Cut a jagged skirt out
+        // of each tier, leaving negative space between the needle sprays.
+        float f = p.y/i.extent.y;
+        float a = atan2(p.z,p.x);
+        float2 uv = p.xz/i.extent.xz;
+        float twigs = noise(uv*29.)*.47 + noise(uv*74.)*.32;
+        float lobes = sin(11.*a+p.y*.31)+sin(21.*a-p.y*.4);
+        if (f < -.96+.19*lobes+twigs*.86) discard_fragment();
+        float crown = .55+.27*f+.14*lobes+.29*twigs;
+        c = mix(float3(.014,.043,.041),float3(.092,.193,.113),saturate(crown));
+        c *= (.45+1.1*light)*(.59+.61*twigs);
+        c += float3(.34,.40,.19)*edge*light*.55;
+    } else if (m==12. || m==13. || m==14. || m==15.) {
+        float2 q = p.xz+p.y*float2(.28,.74);
+        float grain = noise(q*86.);
+        float dirt = noise(q*2.17)*.65+noise(q*9.7)*.35;
+        float wet = smoothstep(.23,.69,dirt+grain*.13);
+        float3 base = float3(.089,.097,.105);
+        if (m==12.) base = mix(float3(.078,.094,.044),float3(.14,.214,.086),dirt);
+        if (m==13.) {
+            float moss = smoothstep(.44,.77,dirt+abs(p.x/i.extent.x)*.19);
+            base = mix(float3(.21,.196,.152),float3(.104,.163,.071),moss);
+        }
+        if (m==14.) base = float3(.27,.277,.276);
+        c = base*(.48+.72*light+.31*saturate(n.y))*(.54+grain*.43+dirt*.35);
+        c += wet*glint*(.34*shine+.20*edge);
+        if (m==13. || m==14.) c *= 1.-.64*exp(-3.*i.world.x*i.world.x-.83*abs(i.world.z));
+    } else if (m>=16. && m<=19.) {
+        float2 q = float2(abs(n.x)>.5 ? p.z:p.x,p.y);
+        float2 brick = q*float2(2.44,5.7);
+        brick.x += .5*floor(brick.y);
+        float mortar = step(.086,fract(brick.x))*step(.11,fract(brick.y));
+        c = mix(float3(.078,.057,.049),float3(.31,.133,.072),mortar*(.55+.48*hash(floor(brick))));
+        c *= .4+.91*light+.41*saturate(n.y);
+        if (m==16.) c = float3(.31,.32,.294)*(.56+.27*fract(q.y*5.))*(.6+.88*light);
+        if (m==19.) {
+            float2 cell = q/float2(1.91,3.24);
+            float2 window = abs(fract(cell)-.5);
+            if (window.x < .31 && window.y < .29) {
+                c = hash(floor(cell)+i.paint.y) < .29 ? float3(1.27,.59,.172):float3(.035,.063,.081);
+                if (window.x < .025 || window.y < .014) c *= .16;
+            }
+        }
+        if (m==18.) {
+            float r = noise(q*float2(1.14,.42));
+            c = mix(float3(.015,.042,.051),float3(.161,.31,.37),r);
+            c += glint*(.36*edge+.83*shine) + amber*(.72*step(.927,fract(p.y*1.25)));
+        }
+    } else if (m==9.) {
         float2 q = p.xz;
         float t = v.eye.w;
         float wave = noise(q*float2(1.7,6.4)+float2(t*.72,-t*2.1));
@@ -192,9 +244,9 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     c *= 1.-.43*failure;
     c += glint*v.storm.z*(.18+.37*max(0.,n.y));
     float mist = 1.-exp(-.027*max(0.,dist-5.));
-    c = mix(c*i.paint.y,haze(ray,v)*.76,mist) + beam(ray,v)*mist;
+    c = mix(c*i.paint.y,haze(ray,v)*.76,mist);
     // At the streaming boundary the fog must converge to the actual sky,
-    // including the machinery. A flat fog colour would cut holes in the disc.
+    // including the clouds and the light behind them.
     if (dist>27.) c = mix(c,skyColor(ray,v),smoothstep(27.,80.,dist));
     return half4(half3(steam(c,ray,dist,v)),1);
 }
@@ -209,35 +261,14 @@ float3 skyColor(float3 ray, constant View& v) {
     float2 drift = float2(41.72*sin(t),phase + 41.72*(1.-cos(t)));
     float smoke = cloud(plane*float2(3.4,6.2)+drift);
     float wisps = cloud(plane*float2(8.5,21.)+drift*2.12);
-    float d = length(q), a = atan2(q.y,q.x);
+    float d = length(q);
     float fog = smoothstep(.25,.84,smoke*.78+wisps*.32);
     float3 c = haze(ray,v)*(.52+fog*.95);
     if (dot(ray,light) <= .12) return c;
     float3 ivory = float3(1.,.856,.59);
     c += ivory*.76*exp(-4.4*d)*(1.27-fog*.6);
-    // A slow machine partially eclipses the sky. Its concentric shutters
-    // turn in opposite directions around a suspended hot core.
-    float r = d/(.197+.029*v.light.w);
-    float rim = abs(r-1.);
-    float ring = 1.-smoothstep(.019,.03,rim);
-    float tooth = fract(a*28./PI+v.eye.w*(381./4096.));
-    float tooth2 = fract(a*52./PI-v.eye.w*(860./4096.));
-    float louver = .5+.5*cos(a*28.+t*378.);
-    float body = 1.-smoothstep(.92,.935,r);
-    float halo = exp(-rim*19.);
-    float3 metal = float3(.045,.067,.073)*(1.+noise(q*93.)*.46);
-    metal += float3(.116,.057,.024)*exp(-abs(r-.58)*28.)*(1.-tooth);
-    metal += float3(.02,.033,.033)*(louver+step(.15,tooth2))*step(.65,r);
-    c = mix(c,metal,body);
-    c += ivory*(halo*.86+ring*2.26);
-    if (r>.81 && r<.99 && tooth<.27) c *= .19;
-    if (r>1.07 && r<1.10 && tooth2<.83) c *= .42;
-    if (r>.55 && r<.571 && tooth2<.62) c += ivory*1.25;
-    float iris = length(q - float2(.024*sin(phase+t*385.),.009*cos(t*476.)));
-    c += float3(1.62,.41,.041)*exp(-iris*68.);
-    c += ivory*(1.-smoothstep(.009,.013,iris))*2.;
-    c = mix(c, haze(ray,v), (.14+.61*smoothstep(.48,.85,fog))*exp(-d*1.2));
-    return c + beam(ray,v);
+    c += ivory*(.8+1.6*v.district.x)*exp(-d*19.)*(1.-v.district.w);
+    return c;
 }
 
 fragment half4 sky(float4 p [[position]], constant View& v [[buffer(1)]]) {

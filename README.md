@@ -123,9 +123,7 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 
 ![The runner’s view through a rotating steel collar toward a fork in the industrial city](docs/ascent.jpg)
 
-Sprint up nearly five steps a second through a city of freight lifts, switchbacks, flooded viaducts and factories. At a fork the runner follows the lit branch automatically. Watch for the other branch crossing above or below. Sometimes the stairs curl overhead and carry you back upside down.
-
-The runner loads up before a jump and sinks into the landing. Watch the striped edges for gaps. Rail vaults and wall runs need straight approaches, so tight turns get precision jumps. During a shutdown the runner gets longer stretches of clear stairs.
+Start on mossy steps under pines. Follow the hillside past houses, a strip mall and apartment blocks into the pipe yards, then run through two factory halls and out onto the rooftops. The city still has moving freight lifts, switchbacks, flooded viaducts, forks and the occasional upside-down flight. The route and the weather change with each climb.
 
 Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. The runner plants a hand, rolls over one shoulder and comes up running. The first-person camera follows the full turn. Use `--ascent-chase` to keep the camera upright during the roll.
 
@@ -141,20 +139,20 @@ The city runs on elapsed time, independent of the forest clock. To find a partic
 
 | Seed | Seconds | What to look for |
 | --- | ---: | --- |
-| 21 | 1.91 | A one-handed vault over a signal rail |
-| 21 | 5.78 | A leap across a broken switchback |
-| 21 | 15.63 | A wall run above the missing stairs |
-| 21 | 16.25–17.38 | The landing and roll over the left shoulder |
-| 73 | 4.92 | A flight turning into place between the drive wheels |
-| 73 | 15.52–16.63 | A long jump ending in a right shoulder roll |
-| 73 | 29.62 | Both hands catching a high ledge |
-| 73 | 48.67 | The inverted return |
-| 73 | 66.17 | A slide beneath a low gate |
-| 73 | 119.58 | The spiral around a freight lift |
-| 42 | 196.96 | Another courier taking the other fork |
-| 149 | 3.96 | A walking foundry crossing the skyline |
+| 21 | 1.91 | A vault over timber |
+| 42 | 2.85–4.21 | A left shoulder roll off the wall |
+| 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
+| 21 | 43 | Hillside houses and utility poles |
+| 21 | 60 | The shopping strip at sundown |
+| 42 | 81.66 | A courier on the other fork |
+| 21 | 101.56 | A walking foundry crossing the skyline |
+| 21 | 125.51 | Riding the lift |
+| 21 | 142 | The enclosed fan hall |
+| 73 | 184.63 | A rooftop flight turning into place |
+| 149 | 204.84 | A spiral around a freight lift |
+| 4 | 206.50 | The inverted return |
 
-[AscentRoute.swift](src/AscentRoute.swift) generates a bounded neighbourhood around the runner. Both cameras and the moving stairs share those foot positions. Tune the stride and weather in [AscentMotion.swift](src/AscentMotion.swift), the drive assemblies in [AscentMachines.swift](src/AscentMachines.swift) and the rare sightings in [AscentEncounters.swift](src/AscentEncounters.swift). The seed can also shut the plant down for several halls. The next lift or turntable restarts it.
+[AscentRoute.swift](src/AscentRoute.swift) generates a bounded neighbourhood around the runner. Both cameras and the moving stairs share those foot positions. Tune the stride and weather in [AscentMotion.swift](src/AscentMotion.swift), the drive assemblies in [AscentMachines.swift](src/AscentMachines.swift) and the rare sightings in [AscentEncounters.swift](src/AscentEncounters.swift). One climb in each pair goes through a shuttered district. The next lift or turntable restarts the machinery.
 
 For camera clearance, hand placement, repetition and replay checks, see the [Ascent pre-mortem](docs/ascent-premortem.md).
 

@@ -12,6 +12,10 @@ extension Ascent.Flight {
             let p = parcel.origin + s.path[k].p
             guard simd_length_squared(p) < 85*85 else { continue }
             let index = s.start+k
+            if s.kind == .trail {
+                if !s.gap(k) { trailStep(index,p,s.path[k],s) }
+                continue
+            }
             let fork = !s.bypass.isEmpty && k > s.entry && k < s.exit
             let joined = fork && abs(s.path[k].p.x-s.bypass[k].p.x) < 2.55 && abs(s.path[k].p.y-s.bypass[k].p.y) < 1
             if s.gap(k) {
@@ -47,6 +51,23 @@ extension Ascent.Flight {
         let p = parcel.origin + middle.p
         guard simd_length_squared(p) < 64*64 else { return }
         let x = middle.right, y = middle.up, z = middle.forward
+        if s.zone == .forest {
+            switch crossing.move {
+            case .leap: break
+            case .vault:
+                let rail = p+y*(AscentSection.Crossing.railHeight-0.09)
+                box(rail,V(s.width,0.18,0.22),10,x:x,y:y,z:z)
+                for side: Float in [-1,1] {
+                    let end = rail+x*(side*s.width*0.43)
+                    bar(end-y*1.95,end+y*0.08,0.19,10)
+                }
+            case .wall:
+                let wall = p+x*(crossing.side*(AscentSection.Crossing.wallX+0.6))
+                box(wall-y*0.63,V(1.2,7.4,4.6),13,0.74,x:x,y:y,z:z)
+                box(wall+y*3.1,V(1.32,0.24,4.78),12,x:x,y:y,z:z)
+            }
+            return
+        }
         for end in [-1,1] {
             let step = s.path[crossing.center+end*crossing.span]
             let edge = parcel.origin+step.p-step.forward*(Float(end)*0.30)
@@ -131,10 +152,9 @@ extension Ascent.Flight {
         let mid = (s.entry+s.exit)/2
         let p = parcel.origin+s.path[mid].p
         let key = s.id
-        if s.kind == .factory { factory(parcel) }
+        if s.kind == .factory && s.zone != .outskirts { factory(parcel) }
         if simd_length_squared(p) < 109*109 {
             machinery(parcel)
-            obstruction(parcel)
             if s.encounter {
                 if s.kind == .switchyard { courier(parcel) }
                 if s.kind == .factory { evacuation(parcel) }
@@ -171,6 +191,7 @@ extension Ascent.Flight {
             }
             if !s.quiet && s.kind != .factory && motion.random(key,53) < 0.43 { flock(key,s.start+mid) }
         }
+        if s.zone == .interior || s.zone == .outskirts { return }
         // Place the skyline outside the swept bounds, including the return
         // lanes of the switchbacks and the unselected side of a fork.
         let low = s.bounds.lowerBound, high = s.bounds.upperBound
@@ -201,7 +222,7 @@ extension Ascent.Flight {
         }
     }
 
-    private func obstruction(_ parcel: Parcel) {
+    func obstruction(_ parcel: Parcel) {
         let s = parcel.section
         guard s.obstacle != .none else { return }
         let pose = s.path[s.hurdle]

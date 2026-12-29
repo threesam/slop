@@ -5,12 +5,13 @@ import simd
 struct AscentRouteTests {
     static func main() {
         let y = AscentVector(0,1,0), z = AscentVector(0,0,1)
-        // The first switchback used to pass through the next district's
-        // west tower between steps 13 and 18.
+        // A neighbouring district cannot place a building on this flight.
         let road = AscentRoute(21).window(15)
         let lot = road.contact(15).p + AscentVector(-2.85,44,2.98)
         precondition(!road.clearLot(lot,width:7.84,depth:7.8,owner:1))
         precondition(road.clearLot(lot+AscentVector(250,0,0),width:7.84,depth:7.8,owner:1))
+        let zones: [AscentSection.Zone] = [.forest,.forest,.suburb,.mall,.outskirts,
+            .industrial,.industrial,.interior,.interior,.rooftops,.rooftops]
         var sightings = Set<AscentSection.Kind>()
         var kinds = Set<AscentSection.Kind>()
         var lengths = Set<Int>(), branches = Set<Int>()
@@ -24,6 +25,10 @@ struct AscentRouteTests {
             var lastMove: AscentSection.Crossing.Move?
             for id in -6...160 {
                 let s = AscentSection(route.seed,id)
+                let slot = AscentSection.slot(id)
+                if slot < zones.count { precondition(s.zone == zones[slot]) }
+                if slot <= 3 { precondition(s.kind == .trail && !s.quiet) }
+                if s.zone == .interior { precondition(s.kind == .factory) }
                 kinds.insert(s.kind)
                 if s.encounter {
                     precondition(!s.quiet && id-lastEvent >= 3)

@@ -45,7 +45,7 @@ extension Ascent {
             spray()
             for parcel in motion.road.parcels {
                 stairs(parcel)
-                city(parcel)
+                neighbourhood(parcel)
             }
         }
 
@@ -83,7 +83,9 @@ extension Ascent {
             return View(eye: Row(view.eye,Float(motion.time.truncatingRemainder(dividingBy: 4096))),
                         right: Row(view.right,lens/aspect), up: Row(simd_cross(view.forward,view.right),lens),
                         forward: Row(view.forward,Float(motion.phase)), light: Row(sun,Float(sin(motion.time*0.17))),size:.zero,
-                        storm:Row(weather.wind,weather.rain,weather.flash,weather.outage),vent:weather.vent)
+                        storm:Row(weather.wind,weather.rain,weather.flash,weather.outage),vent:weather.vent,
+                        district:Row(motion.weight(.forest),motion.weight(.suburb)+motion.weight(.mall),
+                                     motion.weight(.industrial),motion.weight(.interior)))
         }
 
         // The fourth components hold the material, taper, shape and variation.

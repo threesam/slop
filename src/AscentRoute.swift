@@ -18,13 +18,13 @@ struct AscentSeed {
         id*96 + (id == 0 ? 0 : Int(draw(id, 0)*17)-8)
     }
 
-    // Four or five empty halls give the city about two minutes to settle.
-    // The next section restarts the plant. Timing varies with both seed
-    // and running speed, and a seek need never replay the previous halls.
+    // One of each pair of climbs passes through a shuttered plant. Keep
+    // the outage in the built-up districts and restart on the roof.
     func shutdown(_ id: Int) -> Range<Int> {
-        let district = Int(floor(Double(id)/29))
-        let first = district*29 + 7 + Int(draw(district,123)*13)
-        return first..<(first+4+Int(draw(district,124)*2))
+        let pair = 2*AscentSection.lap
+        let district = Int(floor(Double(id)/Double(pair)))
+        let site = district*pair + (draw(district,123) < 0.5 ? 0 : AscentSection.lap)
+        return (site+4+Int(draw(district,124)*2))..<(site+9)
     }
 
     func address(_ step: Int) -> Int {
@@ -57,8 +57,26 @@ struct AscentPose {
 }
 
 struct AscentSection {
+    // Only the order repeats. Never wrap the seed address or world clock.
+    static let lap = 15
+    enum Zone: CaseIterable {
+        case forest, suburb, mall, outskirts, industrial, interior, rooftops
+    }
+    static func slot(_ id: Int) -> Int { (id % lap + lap) % lap }
+    static func zone(_ id: Int) -> Zone {
+        switch slot(id) {
+        case 0,1: return .forest
+        case 2: return .suburb
+        case 3: return .mall
+        case 4: return .outskirts
+        case 5,6: return .industrial
+        case 7,8: return .interior
+        default: return .rooftops
+        }
+    }
+    let zone: Zone
     enum Kind: CaseIterable {
-        case switchyard, shaft, switchback, fold, turntable, lift, factory, viaduct
+        case trail, switchyard, shaft, switchback, fold, turntable, lift, factory, viaduct
     }
 
     enum Obstacle: CaseIterable { case none, duck, slide, ledge }
@@ -104,18 +122,25 @@ struct AscentSection {
 
     init(_ seed: AscentSeed, _ id: Int) {
         self.id = id
+        zone = Self.zone(id)
         start = seed.start(id)
         count = seed.start(id+1)-start
         func r(_ k: Int) -> Float { seed.draw(id,k) }
         // A weighted choice that discourages consecutive identical set pieces.
-        let menu: [Kind] = [.switchyard,.shaft,.switchback,.turntable,.factory,.viaduct,
-                            .lift,.switchyard,.factory,.fold,.turntable,.shaft,.viaduct]
+        let menu: [Kind] = [.switchyard,.shaft,.switchback,.turntable,.fold,.viaduct,
+                            .lift,.switchyard,.switchback,.fold,.turntable,.shaft,.viaduct]
         let pick = Int(r(1)*Float(menu.count))
         let previous = Int(seed.draw(id-1,1)*Float(menu.count))
         let shutdown = seed.shutdown(id)
         quiet = shutdown.contains(id)
-        if quiet {
+        if quiet || zone == .interior {
             kind = .factory
+        } else if zone == .forest || zone == .suburb || zone == .mall {
+            kind = .trail
+        } else if zone == .outskirts {
+            kind = r(13) < 0.55 ? .switchyard : .switchback
+        } else if zone == .industrial {
+            kind = Self.slot(id) == 5 ? .viaduct : (r(14) < 0.5 ? .lift : .turntable)
         } else if id == shutdown.upperBound {
             kind = r(12) < 0.5 ? .turntable : .lift
         } else {
@@ -126,7 +151,7 @@ struct AscentSection {
         encounter = !quiet && [-2,-1,1,2].allSatisfy { r(111) < seed.draw(id+$0,111) }
         sign = r(2) < 0.5 ? -1 : 1
         width = 2.43 + r(3)*1.02
-        rise = 0.218 + 0.056*r(4)
+        rise = (kind == .trail ? 0.15 : 0.218) + 0.056*r(4)
         switch kind {
         case .turntable, .lift:
             entry = 25+Int(18*r(5))
@@ -138,7 +163,7 @@ struct AscentSection {
             entry = 12+Int(7*r(5))
             exit = count-13-Int(6*r(6))
         }
-        if !quiet && (kind == .factory || kind == .viaduct) {
+        if !quiet && (kind == .factory || kind == .viaduct || zone == .mall) {
             hurdle = count/2 - 9 + Int(r(17)*18)
             obstacle = [Obstacle.duck,.slide,.ledge][Int(r(18)*3)]
         } else if kind == .lift && count-exit >= 19 {
@@ -174,7 +199,7 @@ struct AscentSection {
                 let approach = min(s-Float(entry),Float(exit)-s)
                 yaw = 0.52*sign*max(0,min(1,1+approach/Float(ramp)))
             case .switchyard: break
-            case .factory, .viaduct, .lift:
+            case .trail, .factory, .viaduct, .lift:
                 let angle = Float.pi*s/Float(count)
                 yaw = wave*sin(2*angle)*sin(angle)
             }

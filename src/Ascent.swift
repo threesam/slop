@@ -8,7 +8,7 @@ final class Ascent {
     typealias Vector = SIMD3<Float>
     typealias Row = SIMD4<Float>
     struct View {
-        var eye, right, up, forward, light, size, storm, vent: Row
+        var eye, right, up, forward, light, size, storm, vent, district: Row
     }
     struct Solid {
         var center, x, y, z, surface: Row
@@ -85,6 +85,7 @@ final class Ascent {
         enc.setVertexBytes(&view, length: MemoryLayout<View>.stride, index: 1)
         enc.setFragmentBytes(&view, length: MemoryLayout<View>.stride, index: 1)
         func draw(_ solids: [Solid], vertices: Int) {
+            guard !solids.isEmpty else { return }
             let buffer = solids.withUnsafeBytes {
                 cb.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)!
             }
