@@ -334,6 +334,20 @@ struct AscentMotion {
         let tilt: Float = 0.082 + 0.047*pressure
         return Vector(0,0.52*cos(tilt),0.52*sin(tilt))
     }
+    // Relative to the shoulder. Let the elbow lead on the backswing,
+    // then close the angle as the hand comes up toward the cheek.
+    func runningArm(_ sign: Float) -> (elbow: Vector, hand: Vector) {
+        let mix = run?.weight ?? 0
+        let swing = sign*cos(beat+0.87+sign*0.064)
+        let drive = sign*(run?.drive ?? 0)
+        let upper = (-0.24+0.81*swing)*(1-mix)+(-0.19+1.29*drive)*mix
+        let lower = (1.62+0.78*swing)*(1-mix)+(1.37+1.39*drive)*mix
+        let out = sign*(0.125+0.63*air+0.09*mix*max(0,-drive))
+        let inward = -sign*(0.21+0.19*mix*drive)
+        let elbow = simd_normalize(Vector(out,-cos(upper),sin(upper)))*0.326
+        let forearm = simd_normalize(Vector(inward,-cos(lower),sin(lower)))*0.293
+        return (elbow,elbow+forearm)
+    }
     var pelvis: Vector {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
@@ -346,7 +360,8 @@ struct AscentMotion {
     }
     var hip: Vector {
         let yaw = hipYaw
-        let swing = 0.048*sin(beat)*(1-(roll?.tuck ?? 0))
+        let mix = run?.weight ?? 0
+        let swing = (0.048*sin(beat)*(1-mix)-0.042*(run?.drive ?? 0)*mix)*(1-(roll?.tuck ?? 0))
         let base = Vector(0.103*cos(yaw)+swing*sin(yaw),0,swing*cos(yaw)-0.103*sin(yaw))
         if let traverse { return base+(traverse.right*0.103-base)*traverse.weight }
         guard let hold = transfer, hold.corner != nil else { return base }

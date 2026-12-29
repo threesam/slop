@@ -141,7 +141,7 @@ She carries her running stride across the narrow beams above the shafts. On a ch
 
 On an open flight she can also plant the outside shoe on a bank and cut across the old line. [AscentCut.swift](src/AscentCut.swift) turns the actual stairs by a continuous choice of angles, from about 38° to 129° either way. The camera takes a wider line to keep her feet in view.
 
-On a clear flight she takes two stairs at a time, then shortens her stride for a precise takeoff. [AscentStride.swift](src/AscentStride.swift) finds each shoe's next contact and drives the arm swing, hip lift and rain splashes from the same footfalls. The route clock keeps running at the same speed.
+On a clear flight she takes two stairs at a time, then shortens her stride for a precise takeoff. [AscentStride.swift](src/AscentStride.swift) chooses the footholds. [AscentDynamics.swift](src/AscentDynamics.swift) carries the hips between them under gravity. The heel lifts around a planted toe and the opposite elbow swings with the driving knee. The route clock keeps running at the same speed.
 
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch cameras. **Space** pauses and **Esc** quits.
 

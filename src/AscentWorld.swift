@@ -430,15 +430,9 @@ extension Ascent {
                 let sign: Float = i == 0 ? -1 : 1
                 leg(i,pelvis,hip,spread)
                 let arm = neck + shoulder*sign
-                // Drive the opposite shoulder with the lead knee. Keep
-                // the elbow bent as the hand passes the hip on recovery.
-                let swing = cos(beat+0.87+sign*0.064)
-                let drive = sign*(swing+(counter-swing)*contact)
-                let upper: Float = -0.24+0.81*drive
-                let lower: Float = 1.62+0.78*drive
-                let out = sign*(0.125+0.63*jump)
-                var elbow = arm+simd_normalize(V(out,-cos(upper),sin(upper)))*0.326
-                var hand = elbow+simd_normalize(V(-0.21*sign,-cos(lower),sin(lower)))*0.293
+                let pump = motion.runningArm(sign)
+                var elbow = arm+pump.elbow
+                var hand = arm+pump.hand
                 if gather > 0, let c = motion.crossing {
                     let grip = motion.road.current.anchor(c)
                     let point = grip.p+grip.right*(sign*0.22)

@@ -37,10 +37,15 @@ struct AscentMotionTests {
                                  "running trunk pitched away from vertical")
                     if let k = body.support {
                         let side = section.runnerFoot(k)!
-                        let foot = run.leg(side).foot
+                        let leg = run.leg(side)
+                        let toe = leg.foot+AscentVector(0,-0.09-0.2*sin(leg.pitch),0.2*cos(leg.pitch))
+                        let target = run.planted(k,side)+AscentVector(0,-0.09,0.2)
                         precondition(!run.gap(k) && !run.skippedStride(k))
-                        precondition(simd_distance(foot,run.planted(k,side)) < 0.0001,
-                                     "a supporting shoe slid at \(run.step)")
+                        precondition(simd_distance(toe,target) < 0.0001,
+                                     "a supporting toe slid at \(run.step)")
+                        if run.step <= Double(k) {
+                            precondition(leg.pitch == 0, "heel rose before midstance")
+                        }
                         supported += 1
                     } else if body.weight == 1, let last = previous.run,
                               last.support == nil && last.weight == 1 {
@@ -244,7 +249,8 @@ struct AscentMotionTests {
                         }
                     } else if side == section.runnerFoot(k) && abs(run.step-Double(k)) < 0.17 && run.action(.slide) == 0 {
                         let tread = run.road.contact(k)
-                        let offset = tread.local(run.road.frame.world(leg.foot)-tread.p)
+                        let roll = run.run?.support == k ? AscentRun.Boot.roll(leg.pitch) : .zero
+                        let offset = tread.local(run.road.frame.world(leg.foot-roll)-tread.p)
                         if run.skippedStride(k) {
                             precondition(run.roll != nil && leg.foot.y > 0.10)
                         } else if run.gap(k) {
@@ -279,9 +285,42 @@ struct AscentMotionTests {
         checkLink()
         checkCorners()
         checkRunway()
+        checkSprint()
         checkApproach()
         checkFlights()
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
+    }
+
+    static func checkSprint() {
+        // Both halves of an open two-tread stride. Measure the rendered
+        // joints at the support events, independent of the animation clock.
+        let route = AscentRoute(17543)
+        for k in [135,137] {
+            let t = AscentMotion.seconds(at:k,seed:route.seed)
+            let frames = (-100...100).map { AscentMotion(t+Double($0)/1000,route) }
+            let support = frames.filter { $0.run?.support == k }
+            precondition(support.count > 100 && support.count < 180)
+            let strike = support.first!, push = support.last!
+            let foot = strike.road.current.runnerFoot(k)!
+            let sign: Float = foot == 0 ? -1:1
+            func thigh(_ m: AscentMotion, _ side: Int) -> Float {
+                let leg = m.leg(side)
+                let d = leg.knee-leg.root
+                return atan2(d.z,-d.y)*180 / .pi
+            }
+            precondition((24...43).contains(thigh(strike,foot)))
+            precondition((0...31).contains(thigh(strike,1-foot)), "heel trailed through contact")
+            precondition(thigh(push,foot) < 0 && (74...88).contains(thigh(push,1-foot)))
+            precondition(strike.leg(foot).pitch == 0 && push.leg(foot).pitch > 0.48)
+            precondition(push.runningArm(sign).hand.z > 0.34)
+            precondition(push.runningArm(-sign).elbow.z < -0.29)
+            for side: Float in [-1,1] {
+                let arm = push.runningArm(side)
+                precondition(abs(simd_length(arm.elbow)-0.326) < 0.0001)
+                precondition(abs(simd_length(arm.hand-arm.elbow)-0.293) < 0.0001)
+            }
+        }
+        print("Ascent heel lift, knee drive and opposite arm swing passed on both sides")
     }
 
     static func checkApproach() {

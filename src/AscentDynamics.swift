@@ -11,11 +11,16 @@ struct AscentRun {
         let index, foot: Int
         let time: Double
         let shoe, center: V
-        let half: Float
+        let half, push: Float
     }
     struct Boot {
         let point: V
         let pitch: Float
+
+        // Offset from a flat ankle to a raised heel about a fixed toe.
+        static func roll(_ pitch: Float) -> V {
+            V(0,0.20*sin(pitch),0.20*(1-cos(pitch)))
+        }
     }
     let pelvis, velocity: V
     let left, right: Boot
@@ -124,27 +129,39 @@ struct AscentRun {
             let side = s.runnerFoot(index)!
             let sign: Float = side == 0 ? -1:1
             let time = AscentMotion.seconds(at:index,seed:seed)
-            let after = neighbor(index,1)
+            let before = neighbor(index,-1), after = neighbor(index,1)
+            let prior = Float(time-AscentMotion.seconds(at:before,seed:seed))
             let dt = Float(AscentMotion.seconds(at:after,seed:seed)-time)
             let travel = road.contact(after).p-pad.p
             let speed = max(1,simd_length(V(travel.x,0,travel.z))/dt)
             let half = min(0.094,0.39*dt/Float(after-index),0.292/speed)
-            // Reserve leg reach at toe-off, including the height gained
-            // on the next tread and the rise during the push.
+            // Bound hip height at both ends of support. The ankle gains
+            // reach as the heel peels up, before the toe leaves the step.
             let rise = max(0,travel.y*half/dt)
-            let height = min(0.758,0.922-rise-4.905*half*(dt-half))
+            let approach = (pad.p.y-road.contact(before).p.y)*half/prior
+            let landing = 0.934+approach-4.905*half*(prior-half)
+            let takeoff = 1.054-rise-4.905*half*(dt-half)
+            let height = min(0.888,landing,takeoff)
             let bank = s.cut.flatMap { $0.plant == index-s.start ? $0 : nil }
             let shoe = bank?.shoe ?? V(sign*0.115,0.092,-0.002)
-            let center = bank.map { V($0.side*0.05,0.59,0) } ?? V(sign*0.019,height,-0.02)
+            let center = bank.map { V($0.side*0.05,0.59,0) } ?? V(sign*0.019,height,0.046)
             var intercept = pad.p+pad.world(center)
             // A planted sole rides the moving deck. In flight aim for
             // the height at the next contact, independent of the lift's
             // position in the frame being rendered.
             if s.kind == .lift && (s.entry..<s.exit).contains(index-s.start) {
-                intercept.y += s.liftTravel(at:Double(index))-s.travel
+                let origin = s.liftTravel(at:Double(index))
+                // When the lift accelerates, the line to the next
+                // foothold can rise faster than the deck under this toe.
+                func excess(_ target: Int, _ duration: Float) -> Float {
+                    let u = half/duration
+                    let linear = origin+(s.liftTravel(at:Double(target))-origin)*u
+                    return linear-s.liftTravel(at:Double(index)+Double(target-index)*Double(u))
+                }
+                intercept.y += origin-s.travel-max(0,excess(before,prior),excess(after,dt))
             }
             return Plant(index:index,foot:side,time:time,shoe:pad.p+pad.world(shoe),
-                         center:intercept,half:half)
+                         center:intercept,half:half,push:bank == nil ? 0.54:0)
         }
         let previous = plant(h), a = plant(i), b = plant(j), next = plant(k)
         let (root,v,g,loaded) = Self.sample(previous,a,b,next,time)
@@ -152,8 +169,8 @@ struct AscentRun {
         let hips = f.local(root)
         let u = Float((time-a.time)/(b.time-a.time))
         let beat = (Float(a.foot)+u)*Float.pi
-        let first = Self.swing(a,next,hips,road,time)
-        let second = Self.swing(previous,b,hips,road,time)
+        let first = Self.swing(a,b,next,hips,road,time)
+        let second = Self.swing(previous,a,b,hips,road,time)
         let l = a.foot == 0 ? first:second
         let r = a.foot == 0 ? second:first
         pelvis = hips
@@ -164,37 +181,56 @@ struct AscentRun {
         phase = beat
         left = l
         right = r
-        // Counter-swing follows the opposing legs, including a short
-        // setup stride between two long bounds.
-        drive = tanh(1.85*(l.point.z-r.point.z))
+        // The heel can still be behind the body when the knee has
+        // already passed through. Oppose the thighs, not the ankles.
+        func kneeLead(_ boot: Boot) -> Float {
+            let d = boot.point-hips
+            let length2 = max(0.001,d.y*d.y+d.z*d.z)
+            return d.z*0.5-d.y*sqrt(max(0,0.46*0.46/length2-0.25))
+        }
+        drive = tanh(2.8*(kneeLead(l)-kneeLead(r)))
     }
 
-    // Fix the sole for the full push. During recovery the heel folds
-    // behind the thigh, the knee passes the hip, then the lower leg
-    // unfolds toward the next fixed target. Match zero speed at contact.
-    static func swing(_ a: Plant, _ b: Plant, _ hips: V,
+    // The opposite plant sets the timing of the knee pass, even when
+    // the run switches between one and two stairs per step.
+    static func swing(_ a: Plant, _ opposite: Plant, _ b: Plant, _ hips: V,
                       _ road: AscentWindow, _ time: Double) -> Boot {
         let f = road.frame
         let start = f.local(a.shoe), end = f.local(b.shoe)
         let elapsed = Float(time-a.time)-a.half
         let span = Float(b.time-a.time)-a.half-b.half
-        if elapsed <= 0 { return Boot(point:start,pitch:0) }
-        if elapsed >= span { return Boot(point:end,pitch:0) }
-        let u = elapsed/span
         let ease = AscentCorner.ease
-        let reach = ease((u-0.22)/0.53)
-        let extent = ease((span-0.18)/0.38)
-        let trail = 0.37+0.19*extent
-        let forward = 0.27+0.14*extent
-        let z = reach*(forward+trail)-trail
-        let lift = sin(Float.pi*u)
-        let y = -0.52+lift*(0.12+0.145*extent)-0.073*reach
+        if elapsed <= 0 {
+            let heel = max(0,1+elapsed/a.half)
+            let pitch = a.push*heel*heel
+            return Boot(point:start+Boot.roll(pitch),pitch:pitch)
+        }
+        if elapsed >= span { return Boot(point:end,pitch:0) }
+        let pass = Float(opposite.time-a.time)-a.half
+        let u = elapsed*(span-pass)/(elapsed*(span-pass)+(span-elapsed)*pass)
+        let bound = ease((span-0.22)/0.31)
+        // Forward kinematics in the sagittal plane. Angles are measured
+        // from the downward vertical. The thigh drives before the shin
+        // opens. The shoe retracts beneath the knee for touchdown.
+        let punch = ease((u-0.18)/0.51)
+        let retract = ease((u-0.69)/0.31)
+        let peak = 71+19*bound
+        let thigh = (-21+(peak+21)*punch-(peak-34)*retract)*Float.pi/180
+        let fold = ease((u-0.03)/0.30)
+        let unfold = ease((u-0.325)/0.49)
+        let tuck = 50+18*bound
+        let shin = (-43-tuck*fold+(tuck+48)*unfold-10*ease((u-0.815)/0.185))*Float.pi/180
+        let y = -0.46*(cos(thigh)+cos(shin))
+        let z = 0.46*(sin(thigh)+sin(shin))
         let sign: Float = a.foot == 0 ? -1:1
-        let recovery = hips+V(sign*(0.119+lift*0.022),y,z)
-        let fold = ease(u/0.31), extend = ease((u-0.66)/0.34)
-        let raised = start+(recovery-start)*fold
-        let point = raised+(end-raised)*extend
-        let pitch = (0.74+0.44*extent)*fold*(1-ease((u-0.30)/0.41))
+        let recovery = hips+V(sign*(0.117+0.012*sin(.pi*u)),y,z)
+        // Carry the angular speed of the heel through toe-off. Stopping
+        // it there would force the knee straight as the hips move on.
+        let rate = 2*a.push/(a.half*(1.19-a.push))
+        let pitch = (1.19-(1.19-a.push)*exp(-elapsed*rate))*(1-ease((u-0.34)/0.36))
+        let lift = start+Boot.roll(pitch)
+        let raised = lift+(recovery-lift)*ease(u/0.13)
+        let point = raised+(end-raised)*ease((u-0.85)/0.15)
         return Boot(point:point,pitch:pitch)
     }
 }
