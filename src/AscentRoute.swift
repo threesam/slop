@@ -86,6 +86,7 @@ struct AscentSection {
     private(set) var path = [AscentPose]()
     private(set) var bypass = [AscentPose]()
     private(set) var bounds: ClosedRange<Float> = 0...0
+    private(set) var depth: ClosedRange<Float> = 0...0
     private(set) var rotation: Float = 0
     private(set) var travel: Float = 0
     var liftHeight: Float { 4.2 + Float(length-15)*0.29 }
@@ -212,8 +213,19 @@ struct AscentSection {
                 bypass[i] = Self.facing(bypass,i)
             }
         }
-        let xs = (path+bypass).map { $0.p.x }
+        var xs = (path+bypass).map { $0.p.x }
+        var zs = (path+bypass).map { $0.p.z }
+        // Reserve the entire sweep so a tower cannot blink in and out
+        // as a turntable docks. Lifts only move vertically.
+        if kind == .turntable {
+            let a = path[entry].p, b = path[exit-1].p
+            let pivot = (a+b)*0.5
+            let radius = simd_length(SIMD2(a.x-b.x,a.z-b.z))*0.5
+            xs += [pivot.x-radius,pivot.x+radius]
+            zs += [pivot.z-radius,pivot.z+radius]
+        }
         bounds = xs.min()!...xs.max()!
+        depth = zs.min()!...zs.max()!
         planCrossings(seed)
     }
 
@@ -336,6 +348,19 @@ struct AscentWindow {
         var p = parcel.section.path[index-parcel.section.start]
         p.p += parcel.origin
         return p
+    }
+
+    // A switchback can return under the *next* district. Protect both
+    // branches and room for the runner on either side of a landing.
+    func clearLot(_ center: AscentVector, width: Float, depth: Float, owner: Int) -> Bool {
+        let dx = width*0.5+2.5, dz = depth*0.5+2.5
+        for parcel in parcels where parcel.section.id != owner {
+            let p = center-parcel.origin
+            let x = parcel.section.bounds, z = parcel.section.depth
+            if p.x+dx >= x.lowerBound && p.x-dx <= x.upperBound &&
+                p.z+dz >= z.lowerBound && p.z-dz <= z.upperBound { return false }
+        }
+        return true
     }
 
     func sample(_ step: Double) -> AscentPose {

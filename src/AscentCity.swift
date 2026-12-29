@@ -157,7 +157,9 @@ extension Ascent.Flight {
                 for j in [1,3] {
                     let k = s.entry+s.length*j/4
                     let roof = parcel.origin+V(0,s.path[k].p.y+7,s.path[k].p.z)
-                    tower(key+j,roof,2.72,5.5)
+                    if motion.road.clearLot(roof,width:2.72,depth:5.5,owner:key) {
+                        tower(key+j,roof,2.72,5.5)
+                    }
                 }
                 collar(key,parcel.origin+s.path[s.entry-6].p,s.rise/0.674)
             }
@@ -182,7 +184,9 @@ extension Ascent.Flight {
                     let depth = simd_dot(roof-parcel.origin-crossing.p,crossing.forward)
                     if abs(depth) < 13 { continue }
                 }
-                tower(index,roof,4.6+5*motion.random(index,13),7.8)
+                let width = 4.6+5*motion.random(index,13)
+                guard motion.road.clearLot(roof,width:width,depth:7.8,owner:key) else { continue }
+                tower(index,roof,width,7.8)
                 if motion.random(index,32) < 0.36 { chimney(roof,index) }
                 let post = roof+up*2
                 cable(post,post+V(side == 0 ? -2:2,6,-18),2.6,0.045)

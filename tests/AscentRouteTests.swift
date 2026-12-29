@@ -5,6 +5,12 @@ import simd
 struct AscentRouteTests {
     static func main() {
         let y = AscentVector(0,1,0), z = AscentVector(0,0,1)
+        // The first switchback used to pass through the next district's
+        // west tower between steps 13 and 18.
+        let road = AscentRoute(21).window(15)
+        let lot = road.contact(15).p + AscentVector(-2.85,44,2.98)
+        precondition(!road.clearLot(lot,width:7.84,depth:7.8,owner:1))
+        precondition(road.clearLot(lot+AscentVector(250,0,0),width:7.84,depth:7.8,owner:1))
         var sightings = Set<AscentSection.Kind>()
         var kinds = Set<AscentSection.Kind>()
         var lengths = Set<Int>(), branches = Set<Int>()
