@@ -123,27 +123,27 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 
 ![The runner’s view through a rotating steel collar toward a fork in the industrial city](docs/ascent.jpg)
 
-Run through a city of freight lifts, switchbacks, flooded viaducts and factories. At a fork the runner follows the lit branch automatically. Watch for the other branch crossing above or below. Sometimes the stairs curl overhead and carry you back upside down.
+Sprint up nearly five steps a second through a city of freight lifts, switchbacks, flooded viaducts and factories. At a fork the runner follows the lit branch automatically. Watch for the other branch crossing above or below. Sometimes the stairs curl overhead and carry you back upside down.
 
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 
 ```sh
 ./build/slop --ascent
 PIXEL_SEED=21 ./build/slop --ascent-chase
-PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 21.8 12 1600x900
+PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 18.17 12 1600x900
 ```
 
 The city runs on elapsed time, independent of the forest clock. To find a particular moment, change the seed and the seconds after the file name in the frame command.
 
 | Seed | Seconds | What to look for |
 | --- | ---: | --- |
-| 73 | 5.9 | A flight turning into place between the drive wheels |
-| 73 | 35.54 | Both hands catching a high ledge |
-| 73 | 58.4 | The inverted return |
-| 73 | 79.4 | A slide beneath a low gate |
-| 73 | 143.5 | The spiral around a freight lift |
-| 42 | 236.35 | Another courier taking the other fork |
-| 149 | 4.75 | A walking foundry crossing the skyline |
+| 73 | 4.92 | A flight turning into place between the drive wheels |
+| 73 | 29.62 | Both hands catching a high ledge |
+| 73 | 48.67 | The inverted return |
+| 73 | 66.17 | A slide beneath a low gate |
+| 73 | 119.58 | The spiral around a freight lift |
+| 42 | 196.96 | Another courier taking the other fork |
+| 149 | 3.96 | A walking foundry crossing the skyline |
 
 [AscentRoute.swift](src/AscentRoute.swift) generates a bounded neighbourhood around the runner. Both cameras and the moving stairs share those foot positions. Tune the stride and weather in [AscentMotion.swift](src/AscentMotion.swift), the drive assemblies in [AscentMachines.swift](src/AscentMachines.swift) and the rare sightings in [AscentEncounters.swift](src/AscentEncounters.swift). The seed can also shut the plant down for several halls. The next lift or turntable restarts it.
 

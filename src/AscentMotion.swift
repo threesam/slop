@@ -5,14 +5,18 @@ import simd
 // not need to build the preceding treads or simulate all the missed strides.
 struct AscentMotion {
     typealias Vector = SIMD3<Float>
+    static let pace = 1.2
+    static let cadence = Float(4.1*pace)
     let time, step, phase: Double
     let base: Int
     let sprint: Float
     let seed: AscentSeed
     let road: AscentWindow
 
-    init(_ t: Double, _ route: AscentRoute) {
-        time = t
+    init(_ seconds: Double, _ route: AscentRoute) {
+        time = seconds
+        // Speed up the runner without speeding up the storm or the machinery.
+        let t = seconds*Self.pace
         seed = route.seed
         phase = Double(seed.draw(0,89))*17
         // A burst borrows time from a longer recovery. The clock and its

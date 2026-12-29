@@ -15,12 +15,12 @@ struct AscentMotionTests {
             var previous = AscentMotion(start,route)
             var lastView = previous.gaze
             for frame in 1...48000 {
-                let run = AscentMotion(start + Double(frame)/120,route)
+                let run = AscentMotion(start + Double(frame)/144,route)
                 visited.insert(run.road.current.kind)
                 if run.road.frame.up.y < -0.99 { inverted += 1 }
                 let advance = run.step - previous.step
                 precondition(advance > 0.025 && advance < 0.051)
-                fastest = max(fastest,advance*120)
+                fastest = max(fastest,advance*144)
                 let section = run.road.current
                 pursuit = max(pursuit,run.pursuit)
                 precondition(abs(run.pursuit-previous.pursuit) < 0.012)
@@ -97,7 +97,7 @@ struct AscentMotionTests {
             }
         }
         precondition(pursuit == 1 && rain > 0.7 && steam > 0.98 && flash > 0.98 && outage > 0.98)
-        precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 4.8)
+        precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 5.76)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
         precondition(visited.count == AscentSection.Kind.allCases.count)
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")

@@ -231,7 +231,7 @@ extension Ascent {
         // share a trajectory but bank and beat their wings independently.
         func flock(_ station: Int, _ middle: Int) {
             let i = station
-            let age = Float(motion.step-Double(middle))/4.1
+            let age = Float(motion.step-Double(middle))/AscentMotion.cadence
             if abs(age+3.1) > 8 { return }
             let sign: Float = i%2 == 0 ? 1 : -1
             for j in 0..<52 {
@@ -260,7 +260,7 @@ extension Ascent {
         func spray() {
             if motion.action(.slide) > 0.3 || weather.rain < 0.08 { return }
             for i in (motion.base-2)...(motion.base+1) where !motion.gap(i) {
-                let t = Float(motion.step+0.21-Double(i))/4.1
+                let t = Float(motion.step+0.21-Double(i))/AscentMotion.cadence
                 if t <= 0 || t > 0.44 { continue }
                 let pose = motion.road.contact(i)
                 let shoe = pose.p + pose.right*(i%2 == 0 ? -0.115 : 0.115)

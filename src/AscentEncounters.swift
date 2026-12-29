@@ -70,7 +70,7 @@ extension Ascent.Flight {
         let width = 5.2+6.9*motion.random(s.id,96)
         let center = parcel.origin+pose.p+up*3.92
         box(center-up*0.12,V(2*width,0.24,2.24),6,x:axis,z:z)
-        let age = Float(motion.step-Double(s.start+tap))/4.1
+        let age = Float(motion.step-Double(s.start+tap))/AscentMotion.cadence
         let alert = max(0,min(1,min(age+10,1-age)))
         for sign: Float in [-1,1] {
             let a = center+z*sign
@@ -104,7 +104,7 @@ extension Ascent.Flight {
     func foundry(_ parcel: Parcel) {
         let s = parcel.section
         let k = (s.entry+s.exit)/2+4
-        let time = Float(motion.step-Double(s.start+k-28))/4.1
+        let time = Float(motion.step-Double(s.start+k-28))/AscentMotion.cadence
         guard abs(time) < 21 else { return }
         let pose = s.path[k]
         let origin = parcel.origin+pose.p

@@ -72,9 +72,9 @@ if cmp -s "$tmp/first" "$tmp/next" ||
 fi
 # A live worker joining during an inversion must draw the very same frame
 # as a cold seek, even after visiting another neighbourhood first.
-printf '0 0\n3504 0\n' | PIXEL_SEED=73 ./build/slop --ascent --driven --raw 320 180 60 0 0 now > "$tmp/inversion"
+printf '0 0\n2920 0\n' | PIXEL_SEED=73 ./build/slop --ascent --driven --raw 320 180 60 0 0 now > "$tmp/inversion"
 tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
-PIXEL_SEED=73 ./build/slop --ascent --raw 320 180 60 1 58.4 12 > "$tmp/cold"
+PIXEL_SEED=73 ./build/slop --ascent --raw 320 180 60 1 48.666666666666664 12 > "$tmp/cold"
 cmp "$tmp/cold" "$tmp/joined"
 echo "Ascent motion, seeds, replay, late joins, viewpoints and scene selection passed"
 ./build/slop --fireside-portrait --frame "$tmp/talk.png" 7 17 640x360
