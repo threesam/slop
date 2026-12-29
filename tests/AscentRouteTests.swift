@@ -11,7 +11,9 @@ struct AscentRouteTests {
         precondition(!road.clearLot(lot,width:7.84,depth:7.8,owner:1))
         precondition(road.clearLot(lot+AscentVector(250,0,0),width:7.84,depth:7.8,owner:1))
         let zones: [AscentSection.Zone] = [.forest,.forest,.suburb,.mall,.outskirts,
-            .industrial,.industrial,.interior,.interior,.rooftops,.rooftops]
+            .industrial,.industrial,.interior,.interior,.rooftops,.rooftops,
+            .orbit,.eye,.descent,.descent]
+        precondition(zones.count == AscentSection.lap)
         var sightings = Set<AscentSection.Kind>()
         var kinds = Set<AscentSection.Kind>()
         var lengths = Set<Int>(), branches = Set<Int>()
@@ -26,9 +28,27 @@ struct AscentRouteTests {
             for id in -6...160 {
                 let s = AscentSection(route.seed,id)
                 let slot = AscentSection.slot(id)
-                if slot < zones.count { precondition(s.zone == zones[slot]) }
+                precondition(s.zone == zones[slot])
                 if slot <= 3 { precondition(s.kind == .trail && !s.quiet) }
                 if s.zone == .interior { precondition(s.kind == .factory) }
+                if s.zone == .descent {
+                    precondition(s.crossings.isEmpty && s.obstacle == .none)
+                    precondition(s.path.allSatisfy { $0.forward == z && $0.p.y == 0 })
+                }
+                if s.zone == .orbit || s.zone == .eye {
+                    precondition(s.crossings.count == (s.zone == .eye ? 2:4))
+                    precondition(s.crossings.allSatisfy { $0.lowGravity && $0.span == 5 })
+                    if s.zone == .eye {
+                        precondition(s.crossings.last!.landing < s.count-30)
+                        for k in (s.count-18)...s.count {
+                            precondition(s.path[k].p.y == s.displacement.y && !s.gap(k))
+                        }
+                    }
+                }
+                if s.reentry {
+                    precondition(s.rollLanding == 0 && s.crossings.first!.center > 14)
+                    precondition(s.path.prefix(AscentSection.runout+1).allSatisfy { $0.p.y == 0 })
+                }
                 kinds.insert(s.kind)
                 if s.encounter {
                     precondition(!s.quiet && id-lastEvent >= 3)

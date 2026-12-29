@@ -125,6 +125,10 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 
 Start on mossy steps under pines. Follow the hillside past houses, a strip mall and apartment blocks into the pipe yards, then run through two factory halls and out onto the rooftops. The city still has moving freight lifts, switchbacks, flooded viaducts, forks and the occasional upside-down flight. The route and the weather change with each climb.
 
+Above the last roof, the rain clears and the runner takes long, low-gravity bounds over the curve of Earth. The Eye is a station at the end of the orbital stairs. Its iris opens around the runway. Leap from the far edge, look back at the receding ring, then dive through the glow of re-entry and two layers of cloud. The runner flares over the trees, lands in a clearing and rolls straight into the next climb.
+
+Each circuit takes about five minutes. The districts stay in order while the terrain, obstacles and weather change. [AscentJourney.swift](src/AscentJourney.swift) compresses the distance back to Earth to fit the run. It uses an upward launch, acceleration to a steady dive and a five-second landing flare. [AscentOrbit.swift](src/AscentOrbit.swift) positions the station and the next forest relative to the same flight.
+
 Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. The runner plants a hand, rolls over one shoulder and comes up running. The first-person camera follows the full turn. Use `--ascent-chase` to keep the camera upright during the roll.
 
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
@@ -135,7 +139,7 @@ PIXEL_SEED=21 ./build/slop --ascent-chase
 PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 18.17 12 1600x900
 ```
 
-The city runs on elapsed time, independent of the forest clock. To find a particular moment, change the seed and the seconds after the file name in the frame command.
+Ascent runs on elapsed time, independent of the forest clock. To find a particular moment, change the seed and the seconds after the file name in the frame command.
 
 | Seed | Seconds | What to look for |
 | --- | ---: | --- |
@@ -151,6 +155,14 @@ The city runs on elapsed time, independent of the forest clock. To find a partic
 | 73 | 184.63 | A rooftop flight turning into place |
 | 149 | 204.84 | A spiral around a freight lift |
 | 4 | 206.50 | The inverted return |
+| 21 | 228 | Orbital stairs and a solar array |
+| 21 | 243 | The Eye ahead of the runway |
+| 21 | 249 | Running through the open iris |
+| 21 | 254.18 | Takeoff from the lip |
+| 21 | 258 | Looking back at the station in first person |
+| 21 | 268 | Re-entry over the clouds |
+| 21 | 291 | Flaring into the next clearing |
+| 21 | 292.07–293.3 | Touchdown and a shoulder roll under the pines |
 
 [AscentRoute.swift](src/AscentRoute.swift) generates a bounded neighbourhood around the runner. Both cameras and the moving stairs share those foot positions. Tune the stride and weather in [AscentMotion.swift](src/AscentMotion.swift), the drive assemblies in [AscentMachines.swift](src/AscentMachines.swift) and the rare sightings in [AscentEncounters.swift](src/AscentEncounters.swift). One climb in each pair goes through a shuttered district. The next lift or turntable restarts the machinery.
 

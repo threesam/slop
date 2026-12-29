@@ -8,7 +8,7 @@ final class Ascent {
     typealias Vector = SIMD3<Float>
     typealias Row = SIMD4<Float>
     struct View {
-        var eye, right, up, forward, light, size, storm, vent, district: Row
+        var eye, right, up, forward, light, size, storm, vent, district, orbit, descent: Row
     }
     struct Solid {
         var center, x, y, z, surface: Row

@@ -1,7 +1,7 @@
 let ascentShaderSource = #"""
 #include <metal_stdlib>
 using namespace metal;
-struct View { float4 eye, right, up, forward, light, size, storm, vent, district; };
+struct View { float4 eye, right, up, forward, light, size, storm, vent, district, orbit, descent; };
 struct Solid { float4 center, x, y, z, surface; };
 struct Point {
     float4 pos [[position]];
@@ -125,7 +125,17 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     float3 glint = float3(.44,.54,.56);
     float shine = powr(saturate(dot(reflect(ray,n),l)),22.);
     float failure = smoothstep(.05,.97,v.storm.w*1.42-.014*dist);
-    if (m==10.) {
+    if (m==20. || m==22.) {
+        float2 uv = float2(abs(n.x)>.6 ? p.z:p.x,abs(n.y)>.6 ? p.z:p.y);
+        float grid = max(step(.964,fract(uv.x*6.)),step(.974,fract(uv.y*4.)));
+        float dust = noise(uv*121.);
+        float3 plate = m==20. ? float3(.24,.30,.34) : float3(.024,.071,.22);
+        c = plate*(.42+.84*light+.27*dust)+float3(.24,.45,.78)*(edge*.41+shine*1.52);
+        c += grid*(m==22. ? .20:.034);
+        if (m==20. && n.y>.8) c += float3(.027,.065,.12)*smoothstep(.76,.81,abs(p.x));
+    } else if (m==21.) {
+        c = float3(.51,1.41,2.1);
+    } else if (m==10.) {
         float2 bark = float2(p.x+p.z,p.y);
         float ridges = noise(bark*float2(26.,1.8))+.32*noise(bark*float2(86.,13.));
         c = mix(float3(.04,.027,.023),float3(.22,.147,.093),ridges);
@@ -244,14 +254,16 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
     c *= 1.-.43*failure;
     c += glint*v.storm.z*(.18+.37*max(0.,n.y));
     float mist = 1.-exp(-.027*max(0.,dist-5.));
-    c = mix(c*i.paint.y,haze(ray,v)*.76,mist);
+    float3 fogColor = mix(haze(ray,v)*.76,float3(.042,.077,.125),v.orbit.x);
+    c = mix(c*i.paint.y,fogColor,mist*(1.-.84*v.orbit.x));
     // At the streaming boundary the fog must converge to the actual sky,
     // including the clouds and the light behind them.
-    if (dist>27.) c = mix(c,skyColor(ray,v),smoothstep(27.,80.,dist));
+    float far = 80.+v.orbit.w*52.;
+    if (dist>27.) c = mix(c,skyColor(ray,v),smoothstep(27.,far,dist));
     return half4(half3(steam(c,ray,dist,v)),1);
 }
 
-float3 skyColor(float3 ray, constant View& v) {
+float3 groundSky(float3 ray, constant View& v) {
     // Match the long clock wrap without a visible jump in the cloud field.
     float t = v.eye.w*(2.*PI/4096.), phase = v.forward.w;
     float3 light = v.light.xyz;
@@ -269,6 +281,93 @@ float3 skyColor(float3 ray, constant View& v) {
     c += ivory*.76*exp(-4.4*d)*(1.27-fog*.6);
     c += ivory*(.8+1.6*v.district.x)*exp(-d*19.)*(1.-v.district.w);
     return c;
+}
+
+// Three projections keep the star field attached to the sky through a
+// full turn and the steep pitch into the cloud layer.
+float stars(float2 uv, float frequency) {
+    float2 cell = floor(uv*frequency);
+    float r = hash(cell);
+    float2 point = fract(uv*frequency)-float2(.18+.62*hash(cell+11.),.24+.53*hash(cell+23.));
+    float d = dot(point,point);
+    return step(.961,r)*(.15+.88*hash(cell+78.))*exp(-155.*d);
+}
+
+float3 orbitalSky(float3 ray, constant View& v) {
+    float h = max(1.,v.orbit.y);
+    float phase = v.forward.w;
+    float3 sun = normalize(float3(.45,.054,.91));
+    float along = saturate(dot(ray,sun));
+    float3 weight = powr(abs(ray),float3(5.));
+    float lights = stars(ray.yz,87.)*weight.x+stars(ray.xz,112.)*weight.y+stars(ray.xy,98.)*weight.z;
+    float2 band = ray.xy+ray.z*float2(.29,.74);
+    float milk = cloud(band*2.61+phase)*exp(-3.82*abs(ray.y-.31*ray.x-.25*ray.z));
+    float3 space = float3(.002,.005,.018)+float3(.065,.062,.139)*milk;
+    space += float3(.72,.87,1.28)*lights + float3(.78,.46,.29)*powr(along,420.);
+    // Ray/sphere intersection. At launch the curved horizon is below
+    // the track. It comes up to eye level as we lose altitude.
+    float rad = 38000., height = rad+h;
+    float edge = sqrt(h*(2.*rad+h))/height;
+    float limb = ray.y+edge;
+    float sunset = powr(along,7.);
+    float3 rim = mix(float3(.063,.46,1.21),float3(1.48,.60,.17),sunset);
+    space += rim*(.38*exp(-abs(limb)*16.)+1.17*exp(-abs(limb)*137.));
+    float disc = height*height*(ray.y*ray.y-edge*edge);
+    if (limb>=0.) return space;
+    float travel = h*(2.*rad+h)/max(1.,-ray.y*height+sqrt(max(0.,disc)));
+    float2 position = ray.xz*travel;
+    float glide = v.descent.x;
+    position.y += glide*13.;
+    float2 land = position*.00162+float2(phase*3.,phase);
+    float ground = cloud(land+1.44*noise(land*1.38));
+    float islands = smoothstep(.46,.527,ground);
+    float3 ocean = mix(float3(.012,.054,.149),float3(.036,.233,.323),ground);
+    float3 terrain = mix(float3(.05,.16,.115),float3(.45,.341,.182),smoothstep(.51,.82,ground));
+    float3 earth = mix(ocean,terrain,islands);
+    float inland = 1.-smoothstep(160.,570.,h);
+    float2 valley = position*.036+phase*.16;
+    float woods = cloud(valley);
+    float canopy = noise(valley*10.)*.65+noise(valley*23.)*.35;
+    float river = abs(valley.x+3.7*sin(valley.y*.48)+1.5*sin(valley.y*1.33)-6.1);
+    float3 forest = float3(.014,.046,.034)+float3(.26,.33,.112)*woods*canopy;
+    forest += float3(.12,.21,.24)*(1.-smoothstep(.095,.24,river))*smoothstep(85.,232.,h);
+    earth = mix(earth,forest,inland);
+    float2 uv = position*.0025+float2(glide*.008,phase);
+    uv += .39*noise(uv*1.53);
+    float clouds = cloud(uv*2.9)+.14*(noise(uv*18.)-.5);
+    float fog = smoothstep(.40,.73,clouds);
+    float3 tops = mix(float3(.28,.37,.52),float3(1.19,1.14,1.02),fog);
+    earth = mix(earth,tops,smoothstep(.48,.69,clouds)*smoothstep(360.,660.,h));
+    earth += float3(.028,.106,.215)*exp(-2.4*abs(limb));
+    earth += rim*(.54*exp(-abs(limb)*12.)+.89*exp(-abs(limb)*107.));
+    return mix(earth,space,smoothstep(-.006,0.,limb));
+}
+
+float3 skyColor(float3 ray, constant View& v) {
+    float orbit = v.orbit.x;
+    if (orbit<=0. && v.orbit.w<=0.) return groundSky(ray,v);
+    float3 sky = orbitalSky(ray,v);
+    float h = v.orbit.y;
+    if (orbit<1.) {
+        float local = (1.-smoothstep(-.39,.05,ray.y))*v.orbit.w;
+        sky = mix(groundSky(ray,v),sky,mix(orbit,1.,local));
+    }
+    // Fly through two layers of billowing cloud. Their angular scale
+    // expands on approach and clears to reveal the woods below.
+    if (v.orbit.w > 0. && h<1040. && h>95.) {
+        float2 q = ray.xz/(.38+abs(ray.y));
+        float density = 0.;
+        for (int layer=0;layer<2;layer++) {
+            float alt = layer==0 ? 590. : 265.;
+            float dist = (h-alt)/(layer==0 ? 310. : 152.);
+            float2 sheet = q*(.7+2.9*abs(dist))+float2(v.descent.w,v.descent.x*.23);
+            float cover = cloud(sheet+float(layer)*12.);
+            density += smoothstep(.015,.85,cover)*exp(-dist*dist*2.9);
+        }
+        float3 mist = mix(float3(.404,.526,.656),float3(1.22,1.12,.98),density);
+        sky = mix(sky,mist,saturate(density*1.23));
+    }
+    return sky;
 }
 
 fragment half4 sky(float4 p [[position]], constant View& v [[buffer(1)]]) {
@@ -307,6 +406,14 @@ fragment half4 lens(float4 p [[position]], constant View& v [[buffer(1)]],
         float2 drop = abs(fract(q)-float2(.23+.54*r,.5));
         float streak = saturate(1.-drop.x*10.)*saturate(1.-drop.y*3.6);
         c += float3(.53,.63,.66)*streak*step(.73,r)*.34*v.storm.y*strength;
+    }
+    // Windward heat at the edge of the lens, with a cool, open centre.
+    if (v.orbit.z>0.) {
+        float a = atan2(f.y,f.x), r = length(f*float2(.82,1.));
+        float t = v.descent.x;
+        float fire = noise(float2(sin(a)*24.+cos(a)*35.,r*12.-t*10.));
+        float flare = v.orbit.z*smoothstep(.28,.83,r+fire*.21);
+        c += float3(1.36,.258,.031)*flare*(.38+.92*fire);
     }
     c += v.storm.z*float3(.14,.18,.23)*(c+.22);
     float vignette = 1.-.46*smoothstep(.25,1.12,length(f));

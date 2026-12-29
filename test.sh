@@ -12,7 +12,7 @@ swiftc src/Schedule.swift tests/ScheduleTests.swift -o "$tmp/schedule-tests"
 "$tmp/schedule-tests"
 swiftc src/AscentRoute.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
 "$tmp/ascent-route-tests"
-swiftc src/AscentRoute.swift src/AscentMotion.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
+swiftc src/AscentRoute.swift src/AscentMotion.swift src/AscentJourney.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
 "$tmp/ascent-tests"
 swiftc -O -j 4 src/Ascent*.swift tests/AscentClearanceTests.swift -o "$tmp/ascent-clearance"
 "$tmp/ascent-clearance"
@@ -78,12 +78,20 @@ printf '0 0\n12390 0\n' | PIXEL_SEED=4 ./build/slop --ascent --driven --raw 320 
 tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
 PIXEL_SEED=4 ./build/slop --ascent --raw 320 180 60 1 206.5 12 > "$tmp/cold"
 cmp "$tmp/cold" "$tmp/joined"
-# Rejoin at the inverted part of a shoulder roll after a long seek.
+# Rejoin during a shoulder roll, re-entry and the next lap's landing.
 for view in --ascent --ascent-chase; do
-  printf '0 0\n600 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/roll"
-  tail -c $((320 * 180 * 4)) "$tmp/roll" > "$tmp/joined"
-  PIXEL_SEED=21 ./build/slop "$view" --raw 320 180 60 1 10 12 > "$tmp/cold"
-  cmp "$tmp/cold" "$tmp/joined"
+  printf '0 0\n600 0\n16080 0\n17550 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/lap"
+  # Driven frames include a line with their absolute index before the pixels.
+  while read -r index seconds; do
+    printf 'frame %s\n' "$index"
+    PIXEL_SEED=21 ./build/slop "$view" --raw 320 180 60 1 "$seconds" 12
+  done > "$tmp/cold" <<'FRAMES'
+0 0
+600 10
+16080 268
+17550 292.5
+FRAMES
+  cmp "$tmp/cold" "$tmp/lap"
 done
 echo "Ascent motion, seeds, replay, late joins, viewpoints and scene selection passed"
 ./build/slop --fireside-portrait --frame "$tmp/talk.png" 7 17 640x360

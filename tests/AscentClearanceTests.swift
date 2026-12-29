@@ -70,5 +70,23 @@ struct AscentClearanceTests {
         }
         precondition(contacts > 50 && shoulders.count == 2)
         print("Ascent roll clearance and shoulder contact passed on both sides")
+
+        // Follow the rotating iris, the airborne camera and the new forest
+        // in both views. The coarse walk above can skip several whole stairs.
+        for seed: UInt64 in [21,73] {
+            let route = AscentRoute(seed)
+            let start = AscentMotion.seconds(at:route.seed.start(12),seed:route.seed)
+            let end = AscentMotion.seconds(at:route.seed.start(AscentSection.lap),seed:route.seed)+2
+            for tick in Int(start*60)...Int(end*60) {
+                let t = Double(tick)/60
+                for pov in [true,false] {
+                    let scene = Ascent.Flight(t,route,firstPerson:pov)
+                    let eye = xyz(scene.camera(1.6).eye)
+                    precondition(!scene.blocks.contains { obstructs(eye,$0) },
+                                 "blocked flight at seed \(seed), \(t)s, first person \(pov)")
+                }
+            }
+        }
+        print("Ascent eye, skydive and forest return clear in both views at 60 Hz")
     }
 }

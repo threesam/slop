@@ -16,12 +16,10 @@ struct AscentMotion {
     let distance: Float
     let roll: Roll?
 
-    init(_ seconds: Double, _ route: AscentRoute) {
-        time = seconds
-        // Speed up the runner without speeding up the storm or the machinery.
-        let t = seconds*Self.pace
-        seed = route.seed
-        phase = Double(seed.draw(0,89))*17
+    let dive: AscentDive?
+
+    private static func clock(_ seconds: Double, _ seed: AscentSeed, _ phase: Double) -> (Double,Float) {
+        let t = seconds*pace
         // A burst borrows time from a longer recovery. The clock and its
         // derivative agree at the boundaries, so seeking is still O(1).
         let block = Int(floor(t/17))
@@ -30,18 +28,43 @@ struct AscentMotion {
         let effort = Double(seed.draw(block,86))
         let v = max(0,min(1,(u-onset)/0.31))
         let burst = v*v*(3-2*v) - u*u*(3-2*u)
-        sprint = Float(4*v*(1-v)*effort)
-        step = t*4.1 + 0.28*sin(0.94*t) + 0.6*sin(0.21*t+phase) + 7.0*effort*burst
+        // The first frame always belongs to the forest, even when the
+        // sine term would have started just behind the first tread.
+        let start = max(0,1-seconds/3)
+        let sway = sin(0.21*t+phase)-min(0,sin(phase))*start*start
+        let step = t*4.1 + 0.28*sin(0.94*t) + 0.6*sway + 7.0*effort*burst
+        return (step,Float(4*v*(1-v)*effort))
+    }
+
+    // Invert only the two endpoints of the jump. A burst in the running
+    // clock must never accelerate a body already in freefall.
+    static func seconds(at index: Int, seed: AscentSeed) -> Double {
+        let phase = Double(seed.draw(0,89))*17
+        let center = Double(index)/(4.1*pace)
+        var lo = center-2, hi = center+2
+        for _ in 0..<25 {
+            let mid = (lo+hi)*0.5
+            if clock(mid,seed,phase).0 < Double(index) { lo = mid } else { hi = mid }
+        }
+        return (lo+hi)*0.5
+    }
+
+    init(_ seconds: Double, _ route: AscentRoute) {
+        time = seconds
+        seed = route.seed
+        phase = Double(seed.draw(0,89))*17
+        (step,sprint) = Self.clock(seconds,seed,phase)
         base = Int(floor(step))
         road = route.window(step)
         let section = road.current
+        dive = AscentDive(section,seed,seconds)
         let local = step-Double(section.start)
         crossing = section.crossings.first { abs(local-Double($0.center)) < Double($0.span+3) }
         distance = Float(local-Double(crossing?.center ?? 0))
         // Recovery outlasts the jump. Derive both phases from the same
         // touchdown so a cold seek can land halfway through a roll.
-        if let drop = section.drop {
-            roll = Roll(Float(local-Double(drop.landing)),drop.side)
+        if let landing = section.rollLanding {
+            roll = Roll(Float(local-Double(landing)),section.drop?.side ?? section.sign)
         } else {
             roll = nil
         }
@@ -122,14 +145,14 @@ struct AscentMotion {
     // The hand lands on the second panel ahead of the boots. Hold it in
     // the deck frame as the torso passes over it.
     var rollPalm: Vector {
-        guard let roll, let drop = road.current.drop else { return .zero }
-        let pad = road.contact(road.current.start+drop.landing+2)
+        guard let roll, let landing = road.current.rollLanding else { return .zero }
+        let pad = road.contact(road.current.start+landing+2)
         return road.frame.local(pad.p + pad.world(Vector(roll.side*0.36,0.072,-0.15)))
     }
 
     func skippedStride(_ index: Int) -> Bool {
-        guard let drop = road.current.drop else { return false }
-        return (1..<AscentSection.runout).contains(index-road.current.start-drop.landing)
+        guard let landing = road.current.rollLanding else { return false }
+        return (1..<AscentSection.runout).contains(index-road.current.start-landing)
     }
 
     func action(_ obstacle: AscentSection.Obstacle) -> Float {
@@ -169,13 +192,20 @@ struct AscentMotion {
     }
     var wall: Float { crossing?.move == .wall ? air : 0 }
     var vault: Float { crossing?.move == .vault ? air : 0 }
-    var lift: Float { 0.55*air + 0.08*vault - 0.12*wall }
+    var lift: Float { (0.55+(crossing?.extraLift ?? 0))*air + 0.08*vault - 0.12*wall }
     var load: Float {
+        if road.current.zone == .eye {
+            let left = Float(Double(road.current.end)-step)
+            if left < 4 { return blend((4-left)/2.5)*blend(left/1.5) }
+        }
         guard let crossing else { return 0 }
         let t = distance+Float(crossing.span)
         return blend((t+2.2)/1.6)*blend((0.25-t)/0.85)
     }
     var impact: Float {
+        if road.current.reentry && base < road.current.start+3 {
+            return blend(Float(step-Double(road.current.start))/0.55)*blend((2.5-Float(step-Double(road.current.start)))/1.95)
+        }
         guard let crossing else { return 0 }
         let t = distance-Float(crossing.span)
         return blend((t+0.31)/0.81)*blend((2.38-t)/1.88)
@@ -248,7 +278,7 @@ struct AscentMotion {
             var foot = pelvis+tuck
             if crossing.move == .wall && lead > 0 {
                 let brace = blend((0.98-abs(distance))/0.68)
-                let shoe = Vector(crossing.side*(AscentSection.Crossing.wallX-0.064),0.63,0)
+                let shoe = Vector(crossing.side*(AscentSection.Crossing.wallX-0.064),0.63+crossing.extraLift,0)
                 foot += (crossingPoint(shoe)-foot)*brace
             }
             p += (foot-p)*fold
@@ -279,7 +309,7 @@ struct AscentMotion {
 
     var gaze: Gaze {
         let view = runningGaze
-        return roll?.camera(view) ?? view
+        return dive?.gaze(view) ?? roll?.camera(view) ?? view
     }
 
     var runningGaze: Gaze {
@@ -368,13 +398,14 @@ struct AscentWeather {
             covered = 0
         }
         let wild = motion.weight(.forest)
-        rain = (1-covered)*(0.14+0.86*change(105))*(1-wild*0.83)
+        let vacuum = motion.space
+        rain = (1-covered)*(0.14+0.86*change(105))*(1-wild*0.83)*(1-vacuum)
         let strike = 19 + 41*motion.random(s.id,106)
         let dt = local-strike
         let charge = motion.random(s.id,107)
         // A single diffuse discharge, followed by a longer loss of power.
-        flash = charge < 0.41 && !s.quiet ? exp(-dt*dt*1.28) : 0
-        outage = charge < 0.26 && !s.quiet ? envelope(strike+0.65,strike+16,2.2) : 0
+        flash = charge < 0.41 && !s.quiet && s.kind != .orbital ? exp(-dt*dt*1.28) : 0
+        outage = charge < 0.26 && !s.quiet && s.kind != .orbital ? envelope(strike+0.65,strike+16,2.2) : 0
 
         let tap = s.entry+7
         if !s.quiet && (s.kind == .factory || s.kind == .viaduct) {

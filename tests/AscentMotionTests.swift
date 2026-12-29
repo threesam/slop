@@ -15,12 +15,14 @@ struct AscentMotionTests {
         var shoulders = Set<Float>()
         var rain: Float = 0, steam: Float = 0, outage: Float = 0, flash: Float = 0
         var visited = Set<AscentSection.Kind>()
-        for (start, seed) in [(0.0,UInt64(21)), (0,73), (86400,0), (1_999_500,UInt64.max)] {
+        for (start, seed) in [(0.0,UInt64(21)), (0,73), (86400,0), (1_999_500,UInt64.max), (200,4), (200,149), (200,0)] {
             let route = AscentRoute(seed)
             var previous = AscentMotion(start,route)
             var lastView = previous.gaze
             var rotation: Float = 0
-            for frame in 1...48000 {
+            // Check the inversion, spiral and switchback on the rooftops.
+            let frames = start == 200 ? 1900 : 48000
+            for frame in 1...frames {
                 let run = AscentMotion(start + Double(frame)/144,route)
                 visited.insert(run.road.current.kind)
                 if run.road.frame.up.y < -0.99 { inverted += 1 }
@@ -57,7 +59,7 @@ struct AscentMotionTests {
                         precondition(run.lift > 0.4 && run.gap(run.base))
                         if crossing.move == .wall {
                             let foot = run.leg(run.side < 0 ? 0 : 1).foot
-                            let support = run.crossingPoint(AscentVector(run.side*1.166,0.63,0))
+                            let support = run.crossingPoint(AscentVector(run.side*1.166,0.63+crossing.extraLift,0))
                             precondition(simd_distance(foot,support) < 0.0001)
                             precondition(abs(view.right.y) > 0.32)
                             braces += 1
@@ -69,12 +71,12 @@ struct AscentMotionTests {
                     }
                 }
                 if let roll = run.roll {
-                    let drop = section.drop!
-                    precondition(drop.side == roll.side && !run.gap(run.base))
-                    precondition(abs(run.step-Double(section.start+drop.landing)-Double(roll.age)) < 1e-5)
+                    let landing = section.rollLanding!
+                    precondition((section.drop?.side ?? section.sign) == roll.side && !run.gap(run.base))
+                    precondition(abs(run.step-Double(section.start+landing)-Double(roll.age)) < 1e-5)
                     precondition((0.35...1.50).contains(view.eye.y) && view.eye.z > -0.10)
                     if roll.support == 1 {
-                        let panel = run.road.contact(section.start+drop.landing+2)
+                        let panel = run.road.contact(section.start+landing+2)
                         let offset = panel.local(run.road.frame.world(run.rollPalm)-panel.p)
                         precondition(simd_distance(offset,AscentVector(roll.side*0.36,0.072,-0.15)) < 0.0001)
                         bracesOnDeck += 1
@@ -106,7 +108,7 @@ struct AscentMotionTests {
                 precondition(simd_distance(view.eye,lastView.eye) < (turning ? 0.052 : 0.038), "abrupt head movement at \(run.step)")
                 // The stairs must stay framed until the tuck and be visible
                 // immediately on recovery. Check the base shot throughout.
-                let framed = run.roll == nil ? view : run.runningGaze
+                let framed = run.roll == nil && run.dive == nil ? view : run.runningGaze
                 let target = run.point(run.step+4) - framed.eye
                 let depth = simd_dot(target,framed.forward)
                 let vertical = simd_cross(framed.forward,framed.right)
@@ -125,6 +127,11 @@ struct AscentMotionTests {
                 }
                 lastView = view
                 if previous.lift == 0 && run.lift > 0 { jumps += 1 }
+                // During the dive no boot can plant on the virtual guide.
+                if run.dive != nil {
+                    previous = run
+                    continue
+                }
                 for side in 0...1 {
                     let leg = run.leg(side)
                     precondition(abs(simd_distance(leg.root,leg.knee)-0.46) < 0.0001)
@@ -165,6 +172,51 @@ struct AscentMotionTests {
         print("\(jumps) jumps, \(contacts) boot plants, \(braces) wall brace samples")
         print("Fastest gaze change \(peak) degrees/s")
         precondition(visited.count == AscentSection.Kind.allCases.count)
+        checkFlights()
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
+    }
+
+    static func checkFlights() {
+        for seed: UInt64 in [0,1,21,73,.max] {
+            let route = AscentRoute(seed)
+            precondition(AscentMotion(0,route).road.current.zone == .forest)
+            for loop in [0,1,6144] {
+                let first = loop*AscentSection.lap
+                let orbit = AscentSection(route.seed,first+11)
+                let end = route.seed.start(first+AscentSection.lap)
+                func clock(_ index: Int) -> Double { AscentMotion.seconds(at:index,seed:route.seed) }
+                let jump = orbit.crossings.first!
+                let apex = AscentMotion(clock(orbit.start+jump.center),route)
+                precondition(apex.lift > 1.40 && apex.space == 1 && AscentWeather(apex).rain == 0)
+                let launch = clock(route.seed.start(first+13)), touchdown = clock(end)
+                let before = AscentMotion(launch-0.001,route)
+                let after = AscentMotion(launch+0.001,route)
+                precondition(before.road.current.zone == .eye && before.dive == nil)
+                precondition(simd_length(after.dive!.departure) < 0.02)
+                precondition(abs(before.orbitalAltitude-after.orbitalAltitude) < 0.02)
+                let turn = AscentMotion(launch+4.5,route)
+                precondition(turn.gaze.forward.z < -0.91 && turn.dive!.speed > 0)
+                let last = AscentMotion(touchdown-0.001,route)
+                let land = AscentMotion(touchdown+0.001,route)
+                precondition(simd_length(last.dive!.arrival) < 0.02)
+                precondition(land.dive == nil && land.road.current.zone == .forest && land.roll != nil)
+                precondition(simd_distance(land.gaze.forward,last.gaze.forward) < 0.003)
+                precondition(AscentMotion(touchdown+2,route).roll == nil)
+                let mid = (launch+touchdown)/2
+                let replay = AscentMotion(mid,AscentRoute(seed))
+                let warm = AscentMotion(mid,route)
+                precondition(warm.dive!.altitude == replay.dive!.altitude && warm.gaze.forward == replay.gaze.forward)
+                precondition(warm.dive!.speed == 52 && warm.dive!.heat > 0.8)
+                var prior = after.dive!
+                for tick in 1..<Int((touchdown-launch)*30) {
+                    let t = launch+Double(tick)/30
+                    let dive = AscentDive(after.road.current,route.seed,t)!
+                    precondition(dive.altitude > 0 && abs(dive.speed-prior.speed) < 0.33)
+                    if prior.speed > 0 { precondition(dive.altitude < prior.altitude) }
+                    prior = dive
+                }
+            }
+        }
+        print("Ascent launch, freefall, roll, return and long-seek checks passed")
     }
 }

@@ -60,7 +60,7 @@ struct AscentSection {
     // Only the order repeats. Never wrap the seed address or world clock.
     static let lap = 15
     enum Zone: CaseIterable {
-        case forest, suburb, mall, outskirts, industrial, interior, rooftops
+        case forest, suburb, mall, outskirts, industrial, interior, rooftops, orbit, eye, descent
     }
     static func slot(_ id: Int) -> Int { (id % lap + lap) % lap }
     static func zone(_ id: Int) -> Zone {
@@ -71,12 +71,15 @@ struct AscentSection {
         case 4: return .outskirts
         case 5,6: return .industrial
         case 7,8: return .interior
-        default: return .rooftops
+        case 9,10: return .rooftops
+        case 11: return .orbit
+        case 12: return .eye
+        default: return .descent
         }
     }
     let zone: Zone
     enum Kind: CaseIterable {
-        case trail, switchyard, shaft, switchback, fold, turntable, lift, factory, viaduct
+        case trail, switchyard, shaft, switchback, fold, turntable, lift, factory, viaduct, orbital
     }
 
     enum Obstacle: CaseIterable { case none, duck, slide, ledge }
@@ -88,7 +91,10 @@ struct AscentSection {
         let move: Move
         let side: Float
         var drop = false
-        var span: Int { move == .wall || drop ? 3 : 2 }
+        var lowGravity = false
+        var span: Int { lowGravity ? 5 : (move == .wall || drop ? 3 : 2) }
+        // At fixed takeoff speed, peak height grows with time aloft.
+        var extraLift: Float { lowGravity ? 0.55*(Float(span-2)/1.8) : 0 }
         var landing: Int { center+span }
         var missing: Range<Int> { (center-span+1)..<(center+span) }
         static let railHeight: Float = 0.76
@@ -97,6 +103,8 @@ struct AscentSection {
     private(set) var crossings = [Crossing]()
     static let runout = 6
     var drop: Crossing? { crossings.first { $0.drop } }
+    var reentry: Bool { id > 0 && Self.slot(id) == 0 }
+    var rollLanding: Int? { reentry ? 0 : drop?.landing }
     let obstacle: Obstacle
     let hurdle: Int
     let id, start, count: Int
@@ -133,7 +141,9 @@ struct AscentSection {
         let previous = Int(seed.draw(id-1,1)*Float(menu.count))
         let shutdown = seed.shutdown(id)
         quiet = shutdown.contains(id)
-        if quiet || zone == .interior {
+        if zone == .orbit || zone == .eye || zone == .descent {
+            kind = .orbital
+        } else if quiet || zone == .interior {
             kind = .factory
         } else if zone == .forest || zone == .suburb || zone == .mall {
             kind = .trail
@@ -151,7 +161,7 @@ struct AscentSection {
         encounter = !quiet && [-2,-1,1,2].allSatisfy { r(111) < seed.draw(id+$0,111) }
         sign = r(2) < 0.5 ? -1 : 1
         width = 2.43 + r(3)*1.02
-        rise = (kind == .trail ? 0.15 : 0.218) + 0.056*r(4)
+        rise = kind == .orbital ? 0.071 : (kind == .trail ? 0.15 : 0.218) + 0.056*r(4)
         switch kind {
         case .turntable, .lift:
             entry = 25+Int(18*r(5))
@@ -199,6 +209,12 @@ struct AscentSection {
                 let approach = min(s-Float(entry),Float(exit)-s)
                 yaw = 0.52*sign*max(0,min(1,1+approach/Float(ramp)))
             case .switchyard: break
+            case .orbital:
+                // The final runway lines up with the pupil. In freefall
+                // the address advances, but no treads are drawn.
+                if zone == .orbit {
+                    yaw = wave*0.3*sin(2*Float.pi*s/Float(count))
+                }
             case .trail, .factory, .viaduct, .lift:
                 let angle = Float.pi*s/Float(count)
                 yaw = wave*sin(2*angle)*sin(angle)
@@ -216,7 +232,8 @@ struct AscentSection {
             let onWall = kind == .fold && (entry..<exit).contains(i)
             let skid = obstacle == .slide && abs(i-hurdle) <= 5
             let vault = obstacle == .ledge && i == hurdle-1
-            let height: Float = onWall || skid ? 0 : rise + (vault ? 0.44 : 0)
+            let level = zone == .descent || (zone == .eye && i >= count-18) || (reentry && i < Self.runout)
+            let height: Float = onWall || skid || level ? 0 : rise + (vault ? 0.44 : 0)
             p += tangent.forward * (kind == .switchyard ? 0.674 : 0.755) + tangent.up*height
         }
         if kind == .switchyard {
@@ -255,8 +272,18 @@ struct AscentSection {
         }
         bounds = xs.min()!...xs.max()!
         depth = zs.min()!...zs.max()!
-        planCrossings(seed)
-        planDrop(seed)
+        if kind == .orbital {
+            let flights = zone == .orbit ? 4 : (zone == .eye ? 2 : 0)
+            for j in 0..<flights {
+                let k = 10+j*((count-21)/3)+Int(r(310+j)*3)
+                let wall = zone == .eye ? j == 0 : j == 1+Int(r(318)*2)
+                crossings.append(Crossing(center:k,move:wall ? .wall:.leap,
+                                          side:j%2 == 0 ? sign:-sign,lowGravity:true))
+            }
+        } else {
+            planCrossings(seed)
+            if !reentry { planDrop(seed) }
+        }
     }
 
     private mutating func planCrossings(_ seed: AscentSeed) {
@@ -264,7 +291,7 @@ struct AscentSection {
         // A quiet hall keeps two crossings, at most one of them a low rail.
         let quietRail = seed.draw(id,159) < 0.5 ? 1 : 3
         for slot in 0..<5 {
-            if quiet && slot%2 == 0 { continue }
+            if (quiet && slot%2 == 0) || (reentry && slot == 0) { continue }
             let channel = 140+slot*3
             let fraction = Float(slot)/4
             let jitter = seed.draw(id,channel)-0.5

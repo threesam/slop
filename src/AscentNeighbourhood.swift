@@ -18,6 +18,7 @@ extension Ascent.Flight {
             city(parcel)
         case .interior, .rooftops:
             city(parcel)
+        case .orbit, .eye, .descent: break
         }
     }
 
@@ -95,6 +96,9 @@ extension Ascent.Flight {
         let s = parcel.section
         let wooded = s.zone == .forest
         let shops = s.zone == .mall
+        if AscentSection.slot(s.id) == 0 && simd_length_squared(parcel.origin) < 142*142 {
+            clearing(parcel.origin,s.start)
+        }
         for i in stride(from:0,to:s.count,by:4) {
             let next = min(s.count,i+4)
             let a = parcel.origin+s.path[i].p, b = parcel.origin+s.path[next].p
@@ -170,6 +174,33 @@ extension Ascent.Flight {
                 if motion.random(key,239) > (shops ? 0.12 : 0.46) {
                     car(p+out*4.44-up*0.20,key,shops ? axis:out,shops ? out:axis)
                 }
+            }
+        }
+    }
+
+    // The clearing continues behind and to the sides of the first tread.
+    // This is the same terrain from above, during the roll and on foot.
+    private func clearing(_ origin: V, _ start: Int) {
+        box(origin+V(0,-3.38,-24),V(216,5.21,178),12,0.95)
+        for j in -13...7 {
+            for i in -12...12 {
+                if j >= 0 && abs(i) < 4 { continue }
+                let key = start+j*35+i
+                let a = motion.random(key,387)
+                let x = (Float(i)+a*0.59)*6.34
+                let z = (Float(j)+motion.random(key,388)*0.68)*6.34
+                // Keep the flare lane free all the way to the landing.
+                if abs(x) < 4.8 && z > -31 { continue }
+                let p = origin+V(x,-1,z)
+                if simd_length_squared(p)>102*102 { continue }
+                let h = 5.6+16.4*motion.random(key,389)
+                let tone = 0.72+0.61*motion.random(key,390)
+                let size = 4.6+2.4*a
+                let index = blocks.count
+                box(p+up*(h*0.38),V(size,h*0.81,size),11,tone)
+                box(p+up*(h*0.73),V(size*0.69,h*0.65,size*0.75),11,tone)
+                blocks[index].y.w = 2
+                blocks[index+1].y.w = 2
             }
         }
     }
