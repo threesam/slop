@@ -17,6 +17,7 @@ struct AscentMotion {
     let roll: Roll?
     let transfer: AscentTransfer?
     let link: AscentLink?
+    let traverse: AscentTraverse?
 
     let dive: AscentDive?
 
@@ -61,6 +62,7 @@ struct AscentMotion {
         let section = road.current
         dive = AscentDive(section,seed,seconds)
         let local = step-Double(section.start)
+        traverse = AscentTraverse(road,local)
         crossing = section.crossings.first { abs(local-Double($0.center)) < Double($0.span+3) }
         distance = Float(local-Double(crossing?.center ?? 0))
         transfer = AscentTransfer(crossing,road,distance,seed)
@@ -304,6 +306,10 @@ struct AscentMotion {
             pitch += (0.18-pitch)*roll.tuck
         }
         let slide = action(.slide)
+        if let traverse {
+            let (foot,angle) = traverse.foot(side == 0 ? -1:1)
+            return (p+(foot-p)*traverse.weight,pitch+(angle-pitch)*traverse.weight)
+        }
         let skate = Vector(side == 0 ? -0.14:0.14,0.105,side == 0 ? 0.64:0.48)
         return (p+(skate-p)*slide,pitch+(0.03-pitch)*slide)
     }
@@ -313,11 +319,13 @@ struct AscentMotion {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
         let hips = Vector(lateral-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip-weight,0)
+        if let traverse { return hips+(traverse.hips-hips)*traverse.weight }
         if let transfer { return hips+(transfer.hips-hips)*transfer.weight }
         return hips + (Vector(0,0.46,-0.15)-hips)*(roll?.tuck ?? 0)
     }
     var hip: Vector {
         let base = Vector(0.103,0,0.048*sin(beat)*(1-(roll?.tuck ?? 0)))
+        if let traverse { return base+(traverse.right*0.103-base)*traverse.weight }
         guard let hold = transfer, hold.corner != nil else { return base }
         return base+(hold.pivot.right*0.103-base)*hold.weight
     }
@@ -328,13 +336,20 @@ struct AscentMotion {
 
     var gaze: Gaze {
         let view = runningGaze
+        if let traverse { return traverse.gaze(view) }
         return dive?.gaze(view) ?? transfer?.gaze(view) ?? roll?.camera(view) ?? view
     }
 
     var runningGaze: Gaze {
         // Look several strides ahead on the continuous route. Aiming
         // at individual treads would make the horizon jump on every step.
-        let ahead = point(step+4.5)
+        var ahead = point(step+4.5)
+        if let p = road.current.passage, p.shelf {
+            let local = step-Double(road.current.start)
+            let look = blend(Float(local-Double(p.start)+2.6)/2.6)*blend(Float(Double(p.end)-local)/4)
+            let exit = point(Double(road.current.start+p.end))
+            ahead += (exit-ahead)*look
+        }
         let heading = simd_normalize(Vector(ahead.x,0,ahead.z))
         let vertical = Vector(0,1,0)
         let across = simd_cross(vertical,heading)
@@ -376,6 +391,10 @@ struct AscentMotion {
         let (foot,pitch) = ankle(side)
         let v = foot-root, dir = simd_normalize(v)
         var plane = Vector(0.14*sign,0,1)
+        if let traverse {
+            let bend = traverse.path.shelf ? Vector(traverse.side,0,0.36) : Vector(0.21*sign,1,0.26)
+            plane += (bend-plane)*traverse.weight
+        }
         if let hold = transfer, hold.corner != nil {
             plane += (hold.pivot.world(plane)-plane)*hold.weight
         }

@@ -133,11 +133,22 @@ struct AscentMotionTests {
                 // The stairs must stay framed until the tuck and be visible
                 // immediately on recovery. Check the base shot throughout.
                 let framed = run.roll == nil && run.dive == nil ? view : run.runningGaze
-                let target = run.point(run.step+4) - framed.eye
+                var target = run.point(run.step+4) - framed.eye
+                if let p = section.passage, p.shelf {
+                    let until = Double(section.start+p.start)-run.step
+                    if (0...2.25).contains(until) { target = run.point(Double(section.start+p.end))-framed.eye }
+                }
                 let depth = simd_dot(target,framed.forward)
                 let vertical = simd_cross(framed.forward,framed.right)
                 let slope = simd_dot(target,vertical) / depth
-                if let c = run.crossing, c.hanging && run.distance < Float(c.span) {
+                if let move = run.traverse {
+                    precondition(run.roll == nil && run.transfer == nil && run.air == 0)
+                    if move.glance > 0.98 {
+                        precondition(view.forward.y < -0.94 && view.forward.x*move.side > 0.19)
+                    } else if move.skid == 1 {
+                        precondition(depth > 1.8 && abs(slope) < 0.68 && view.eye.y < 0.8)
+                    }
+                } else if let c = run.crossing, c.hanging && run.distance < Float(c.span) {
                     // The aim tracks a real handhold instead of the four
                     // missing treads immediately ahead of the runner.
                     if let h = run.transfer, let turn = h.corner {
@@ -184,7 +195,25 @@ struct AscentMotionTests {
                         }
                     }
                     let k = Int(run.step.rounded())
-                    if side == k%2 && abs(run.step-Double(k)) < 0.17 && run.action(.slide) == 0 {
+                    if let move = run.traverse {
+                        if move.edge == 1 {
+                            precondition(abs(leg.foot.x) < 0.1 && leg.foot.y >= 0.097)
+                            if previous.traverse?.edge == 1 && leg.foot.y < 0.0981 && previous.leg(side).foot.y < 0.0981 {
+                                let a = run.road.frame, b = previous.road.frame
+                                let before = b.p+b.world(previous.leg(side).foot)
+                                precondition(simd_distance(before,a.p+a.world(leg.foot)) < 0.0002,"slipping on shelf")
+                            }
+                        } else if move.skid == 1 {
+                            let heel = run.road.frame.world(leg.foot)
+                            let next = run.road.contact(run.base+1)
+                            let k = next.local(heel-next.p).z > 0 ? run.base+1 : run.base
+                            let below = run.road.contact(k)
+                            let u = below.local(heel-below.p)
+                            precondition(abs(u.x) < 0.45 && (0.39...0.80).contains(leg.foot.z))
+                            let slope = below.local(run.road.contact(k+1).p-below.p)
+                            precondition(abs(u.y-u.z*slope.y/slope.z-0.124) < 0.001)
+                        }
+                    } else if side == k%2 && abs(run.step-Double(k)) < 0.17 && run.action(.slide) == 0 {
                         let tread = run.road.contact(k)
                         let offset = tread.local(run.road.frame.world(leg.foot)-tread.p)
                         if run.skippedStride(k) {

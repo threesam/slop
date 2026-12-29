@@ -8,7 +8,14 @@ extension Ascent.Flight {
     func stairs(_ parcel: Parcel) {
         let s = parcel.section
         for crossing in s.crossings { crossingStructure(crossing, parcel) }
+        if let path = s.passage {
+            let center = parcel.origin+s.path[(path.start+path.end)/2].p
+            if simd_length_squared(center) < 89*89 {
+                if path.shelf { ledge(parcel,path) } else { chute(parcel,path) }
+            }
+        }
         for k in 0..<s.count {
+            if s.passage?.steps.contains(k) == true { continue }
             let p = parcel.origin + s.path[k].p
             guard simd_length_squared(p) < 85*85 else { continue }
             let index = s.start+k

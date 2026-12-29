@@ -146,6 +146,23 @@ struct AscentClearanceTests {
         }
         print("Ascent corner approach, swing and exit clear in both views at 60 Hz")
 
+        for (seed,id) in [(UInt64(17543),0),(17543,3),(17543,4),(17543,8),(21,2)] {
+            let route = AscentRoute(seed)
+            let s = AscentSection(route.seed,id)
+            let run = s.passage!
+            let a = AscentMotion.seconds(at:s.start+run.start-2,seed:route.seed)
+            let b = AscentMotion.seconds(at:s.start+run.end+4,seed:route.seed)
+            for tick in Int(60*a)...Int(60*b) {
+                for pov in [true,false] {
+                    let scene = Ascent.Flight(Double(tick)/60,route,firstPerson:pov)
+                    let eye = xyz(scene.camera(1.6).eye)
+                    precondition(!scene.blocks.contains { obstructs(eye,$0) },
+                                 "passage blocked at \(tick), seed \(seed), pov \(pov)")
+                }
+            }
+        }
+        print("Ascent shelf and downhill cameras clear at 60 Hz")
+
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.
         var shoulders = Set<Float>(), contacts = 0

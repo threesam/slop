@@ -74,7 +74,9 @@ extension Ascent.Flight {
                 let wall = center+side*width
                 bar(post-up*28,post+up*height,0.46,7)
                 bar(post+up*(height-2.9),a+side*(width-2.8)+up*height,0.29,6)
-                if !s.atCorner(k,k) { bar(post-up*0.59,a-up*0.59,0.22) }
+                if !s.atCorner(k,k) && !(s.passage?.steps.contains(k) ?? false) {
+                    bar(post-up*0.59,a-up*0.59,0.22)
+                }
                 let pipes = side*(width-0.81)
                 for h: Float in [2.18,2.64] {
                     bar(a+pipes+up*h,b+pipes+up*h,0.24,6)

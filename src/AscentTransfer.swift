@@ -192,6 +192,7 @@ struct AscentTransfer {
         let z = simd_normalize(base.forward+(aim-base.forward)*weight)
         let x = simd_normalize(simd_cross(pivot.up,z))
         let side = base.right+(x*cos(bank)+simd_cross(z,x)*sin(bank)-base.right)*weight
-        return .init(eye:base.eye+(head-base.eye)*weight,forward:z,right:simd_normalize(side-z*simd_dot(z,side)))
+        let follow = swing ? min(weight,Self.ease((t-0.014)/0.203)) : weight
+        return .init(eye:base.eye+(head-base.eye)*follow,forward:z,right:simd_normalize(side-z*simd_dot(z,side)))
     }
 }

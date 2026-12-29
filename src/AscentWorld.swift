@@ -81,6 +81,13 @@ extension Ascent {
             let look = motion.point(motion.step+1.6)+up*(1.30-0.58*(motion.roll?.tuck ?? 0))
             var position = eye
             var target = look
+            if let move = motion.traverse {
+                let flank = move.side*move.edge
+                let follow = V(flank*2.87,2.54+move.slope*2.55,-3.45+move.edge*1.4)
+                position += (follow-position)*move.weight
+                let focus = move.hips+up*(0.51-0.79*move.glance)+north*(0.36+move.skid)
+                target += (focus-target)*move.weight
+            }
             if let hold = motion.transfer {
                 let center = hold.hips+hold.chest*0.67
                 let follow = hold.corner?.chase(center) ?? center+hold.pivot.world(V(hold.lead*1.62,1.02,-3.44))
@@ -93,6 +100,19 @@ extension Ascent {
                 let trail = center + V(0.52*sin(dive.elapsed*0.53)+1.45*dive.entry,sin(pitch)*4.65,-cos(pitch)*4.65)
                 position += (trail-position)*dive.spread
                 target += (center-target)*dive.spread
+            }
+            // The trailing camera is still beside the wall for a few
+            // strides after the runner has stepped onto the landing.
+            let s = motion.road.current
+            if let run = s.passage, run.shelf {
+                let a = s.path[run.start].p, b = s.path[run.end].p
+                let z = simd_normalize(b-a)
+                let open = simd_cross(up,z)*run.side
+                let p = motion.road.frame.p+motion.road.frame.world(position)-a
+                let along = simd_dot(p,z)
+                let inset = min(along,simd_length(b-a)-along)
+                let room = max(0,0.44-simd_dot(p,open))*AscentCorner.ease((inset+1.48)/1.79)
+                position += motion.road.frame.local(open)*room
             }
             let forward = simd_normalize(target-position)
             let right = simd_normalize(simd_cross(up,forward))
@@ -156,6 +176,12 @@ extension Ascent {
         // or skim the steel wall as the outside boot pushes away.
         private func traverse(_ side: Float, _ shoulder: Vector, _ elbow: inout Vector,
                               _ hand: inout Vector) {
+            if let move = motion.traverse {
+                let brace = move.arm(side,shoulder)
+                elbow += (brace.joint-elbow)*move.weight
+                hand += (brace.wrist-hand)*move.weight
+                return
+            }
             if let link = motion.link {
                 // Open the trailing arm for balance. Drive the next
                 // shoulder forward without changing either bone length.
@@ -218,6 +244,11 @@ extension Ascent {
         }
 
         private func arms(_ gaze: AscentMotion.Gaze) {
+            // The boots come into view over the edge and out in front
+            // on a chute. Use the very same leg joints as the chase rig.
+            if motion.traverse != nil {
+                for i in 0...1 { leg(i,motion.pelvis,motion.hip,0) }
+            }
             // Unwind before finding the horizontal. A world-up cross product
             // alone would flip the sleeves as the runner looks straight down.
             let roll = motion.roll
@@ -255,6 +286,10 @@ extension Ascent {
                     let root = hold.hips+hold.chest+hold.pivot.right*(side*0.19)
                     shoulder += (root-shoulder)*hold.weight
                 }
+                if let move = motion.traverse {
+                    let root = move.hips+move.spine+move.right*(side*0.19)
+                    shoulder += (root-shoulder)*move.weight
+                }
                 traverse(side,shoulder,&elbow,&wrist)
                 let brace = side == roll?.side ? (roll?.support ?? 0) : 0
                 if let roll {
@@ -289,6 +324,48 @@ extension Ascent {
             }
         }
 
+        private func leg(_ i: Int, _ pelvis: V, _ hip: V, _ spread: Float) {
+            let sign: Float = i == 0 ? -1:1
+            var (root,knee,foot,pitch) = motion.leg(i)
+            if let dive = motion.dive {
+                let wave = sin(dive.elapsed*1.43+sign)
+                root += (pelvis+hip*sign-root)*spread
+                let wide = 1-dive.entry
+                knee += (pelvis+V(sign*(0.11+0.14*wide),-0.425,0.06)-knee)*spread
+                foot += (pelvis+V(sign*(0.096+0.24*wide),-0.87+0.12*wide,-0.24*wide+wave*0.053)-foot)*spread
+                pitch += (1.41-pitch)*spread
+            }
+            cloth(root,knee,0.113,0.079,3,1.4)
+            cloth(knee,foot,0.087,0.053,3,1.25)
+            cloth(foot,foot+(knee-foot)*0.33,0.074,0.084,3,0.74)
+            var toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
+            var down = -up
+            if let move = motion.traverse, move.path.shelf {
+                toe = simd_normalize(toe+(V(move.side,0,0.17)-toe)*move.weight)
+            }
+            if let hold = motion.transfer, let corner = hold.corner {
+                let load = corner.plant(sign).weight
+                let flat = -corner.origin.right*hold.lead
+                down = simd_normalize(down*(1-load)+flat*load)
+                let aim = hold.pivot.world(toe)
+                toe += (aim-toe)*hold.weight
+                toe = simd_normalize(toe+(corner.origin.forward-toe)*load)
+            }
+            let sole = foot + down*0.024
+            cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
+            cloth(sole-toe*0.041+down*0.04,sole+toe*0.184+down*0.04,0.069,0.069,3,1.38,flat:0.38)
+            if let corner = motion.transfer?.corner, corner.plant(sign).weight > 0 {
+                // Rotate both layers of the shoe around its long axis
+                // so the thin sole, not the toe box, meets the wall.
+                let across = simd_normalize(simd_cross(toe,down))
+                let normal = simd_normalize(simd_cross(across,toe))
+                for i in (rounded.count-2)..<rounded.count {
+                    rounded[i].x = Row(across*rounded[i].surface.x,rounded[i].x.w)
+                    rounded[i].z = Row(normal*rounded[i].surface.z,rounded[i].z.w)
+                }
+            }
+        }
+
         func runner() {
             let spread = motion.dive?.spread ?? 0
             let stride = (1-spread)*(1-(motion.transfer?.weight ?? 0))
@@ -304,6 +381,7 @@ extension Ascent {
             var back = curl(spine,V(0,0.38,0.33))
             back.x += 0.060*(motion.link?.lean ?? 0)
             if let hold = motion.transfer { back += (hold.chest-back)*hold.weight }
+            if let move = motion.traverse { back += (move.spine-back)*move.weight }
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
             let turn = 0.043*(motion.link?.lean ?? 0)
@@ -311,46 +389,12 @@ extension Ascent {
             if let hold = motion.transfer, hold.corner != nil {
                 shoulder += (hold.pivot.right*0.19-shoulder)*hold.weight
             }
+            if let move = motion.traverse { shoulder += (move.right*0.19-shoulder)*move.weight }
             // 3 is fabric in shadow, 4 is the dyed oilskin, 5 is retroreflective trim.
             cloth(pelvis-hip, pelvis+hip, 0.115,0.115,3)
             for i in 0...1 {
                 let sign: Float = i == 0 ? -1 : 1
-                var (root,knee,foot,pitch) = motion.leg(i)
-                if let dive = motion.dive {
-                    let wave = sin(dive.elapsed*1.43+sign)
-                    root += (pelvis+hip*sign-root)*spread
-                    let wide = 1-dive.entry
-                    knee += (pelvis+V(sign*(0.11+0.14*wide),-0.425,0.06)-knee)*spread
-                    foot += (pelvis+V(sign*(0.096+0.24*wide),-0.87+0.12*wide,-0.24*wide+wave*0.053)-foot)*spread
-                    pitch += (1.41-pitch)*spread
-                }
-                cloth(root,knee,0.113,0.079,3,1.4)
-                cloth(knee,foot,0.087,0.053,3,1.25)
-                cloth(foot,foot+(knee-foot)*0.33,0.074,0.084,3,0.74)
-                var toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
-                var down = -up
-                if let hold = motion.transfer, let corner = hold.corner {
-                    let load = corner.plant(sign).weight
-                    let flat = -corner.origin.right*hold.lead
-                    down = simd_normalize(down*(1-load)+flat*load)
-                    let aim = hold.pivot.world(toe)
-                    toe += (aim-toe)*hold.weight
-                    toe = simd_normalize(toe+(corner.origin.forward-toe)*load)
-                }
-                let sole = foot + down*0.024
-                cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
-                cloth(sole-toe*0.041+down*0.04,sole+toe*0.184+down*0.04,0.069,0.069,3,1.38,flat:0.38)
-                if let corner = motion.transfer?.corner, corner.plant(sign).weight > 0 {
-                    // Rotate both layers of the shoe around its long axis
-                    // so the thin sole, not the toe box, meets the wall.
-                    let across = simd_normalize(simd_cross(toe,down))
-                    let normal = simd_normalize(simd_cross(across,toe))
-                    for i in (rounded.count-2)..<rounded.count {
-                        rounded[i].x = Row(across*rounded[i].surface.x,rounded[i].x.w)
-                        rounded[i].z = Row(normal*rounded[i].surface.z,rounded[i].z.w)
-                    }
-                }
-
+                leg(i,pelvis,hip,spread)
                 let arm = neck + shoulder*sign
                 let swing = sign * cos(beat + 0.79)
                 var elbow = arm + simd_normalize(Vector(sign*(0.091+0.35*jump), -0.24+0.11*swing*swing+jump*0.11, swing*0.32-0.10))*0.34
@@ -392,13 +436,16 @@ extension Ascent {
             let bodyRight: V
             if let hold = motion.transfer, hold.corner != nil {
                 bodyRight = simd_normalize(east+(hold.pivot.right-east)*hold.weight)
+            } else if let move = motion.traverse {
+                bodyRight = simd_normalize(east+(move.right-east)*move.weight)
             } else { bodyRight = east }
             let bodyFront = simd_cross(bodyRight,up)
             let hem = pelvis + up*0.056 - bodyFront*0.053
             cloth(hem,neck,0.188,0.225,4,1,flat:0.74)
             cloth(hem-up*0.023,hem+up*0.039,0.199,0.196,4,0.76,flat:0.83)
             // Tuck the chin away from the weight-bearing shoulder.
-            let crown = simd_normalize(curl(up,V(-0.87*lead,0.15,0.55)))
+            let bow = (motion.traverse?.glance ?? 0)*0.79
+            let crown = simd_normalize(curl(up+bodyFront*bow,V(-0.87*lead,0.15,0.55)))
             let face = simd_normalize(simd_cross(bodyRight,crown))
             cloth(neck,neck+crown*0.105+face*0.045,0.17,0.136,4,0.78)
             let chin = neck + V(-0.035*lead,-0.035,-0.055)*tuck
@@ -420,7 +467,8 @@ extension Ascent {
                     let f = Float(k)/9
                     let wave = Float((motion.time*9.8).truncatingRemainder(dividingBy: 2*Double.pi))-f*6+Float(j)
                     let drift = Vector(-0.14 - f*(0.46 + 0.13*sin(wave)),-f*(0.28+0.10*sin(wave+0.7)),-f*0.76)
-                    let b = neck + curl(drift*(1-Float(j)*0.32),V(-0.135,-0.22*f,-0.28*f))
+                    let trail = drift+V(f*0.14,-f*0.37,f*0.48)*(motion.traverse?.edge ?? 0)
+                    let b = neck + curl(trail*(1-Float(j)*0.32),V(-0.135,-0.22*f,-0.28*f))
                     bar(a,b,(1-0.6*f)*0.054,4,1.46)
                     a = b
                 }
@@ -499,7 +547,7 @@ extension Ascent {
 
         // Short ballistic splashes start from the actual boot contact.
         func spray() {
-            if motion.action(.slide) > 0.3 || weather.rain < 0.08 { return }
+            if motion.traverse != nil || motion.action(.slide) > 0.3 || weather.rain < 0.08 { return }
             for i in (motion.base-2)...(motion.base+1) where !motion.gap(i) && !motion.skippedStride(i) {
                 let t = Float(motion.step+0.21-Double(i))/AscentMotion.cadence
                 if t <= 0 || t > 0.44 { continue }

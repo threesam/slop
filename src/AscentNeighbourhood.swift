@@ -114,12 +114,16 @@ extension Ascent.Flight {
             let key = s.start+i
             // Follow the hillside under the path, leaving a real cut below
             // each jump. Lots are terraced out from the rising sidewalk.
-            let turn = s.atCorner(i,next)
+            let passage = s.passage?.steps.overlaps((i-10)..<(next+7)) == true
+            let ledge = s.passage?.shelf == true && s.passage?.steps.overlaps((i-2)..<(next+2)) == true
+            let turn = s.atCorner(i,next) || ledge
             let margin: Float = turn ? 5.65:0
             let cut = turn || s.crossings.contains { $0.missing.overlaps(i..<next) }
             let paved = street.shops.blend(key)
             let ground: Float = motion.random(key,516) < paved ? 15 : 12
-            box(mid-up*(cut ? 5.7 : 2.12),V(56,2.8,depth+2.16),ground,0.80,x:right,y:normal,z:axis)
+            if !ledge {
+                box(mid-up*(cut ? 5.7 : 2.12),V(56,2.8,depth+2.16),ground,0.80,x:right,y:normal,z:axis)
+            }
             for sign: Float in [-1,1] {
                 let id = key*2+(sign>0 ? 1:0)
                 let edge = mid+right*(sign*(9+margin))
@@ -134,11 +138,11 @@ extension Ascent.Flight {
                         let limit: Float = layer == 0 ? 0.42 : (layer == 1 ? 0.52 : 1)
                         if suburb > limit*motion.random(n,517) { continue }
                         let r = motion.random(n,189)
-                        let x = Float(layer*5)+3.88+2.67*r+margin
+                        let x = Float(layer*5)+3.88+2.67*r+margin+(passage ? 2.1:0)
                         let root = mid+right*(sign*x)+axis*(motion.random(n,192)-0.5)*2.6
                         let height = 7.8+motion.random(n,190)*14.7
                         // Keep the lowest whorl outside the wall-run lane.
-                        let spread = min(1.38+1.81*motion.random(n,191),(x-1.45)*0.57)
+                        let spread = min(1.38+1.81*motion.random(n,191),(x-(passage ? 3.35:1.45))*0.57)
                         conifer(root-up*0.67,n,height,spread)
                         if layer == 0 {
                             let sapling = root-up*0.91+axis*1.22
@@ -179,7 +183,8 @@ extension Ascent.Flight {
             let p = parcel.origin+pose.p
             if simd_length_squared(p) > 87*87 { continue }
             let out = pose.right*lot.side, key = lot.key
-            let turn = s.atCorner(lot.step-4,lot.step+4)
+            let turn = s.atCorner(lot.step-4,lot.step+4) ||
+                (s.passage?.shelf == true && s.passage?.steps.overlaps((lot.step-4)..<(lot.step+5)) == true)
             let position = p+out*(9.95+lot.setback+(turn ? 5.65:0))-up*0.32
             switch lot.use {
             case .trees:
@@ -205,7 +210,9 @@ extension Ascent.Flight {
     // The clearing continues behind and to the sides of the first tread.
     // This is the same terrain from above, during the roll and on foot.
     private func clearing(_ origin: V, _ start: Int) {
-        box(origin+V(0,-3.38,-24),V(216,5.21,178),12,0.95)
+        // End the flat landing at the first terraces. A chute may fall
+        // several metres below the clearing just beyond the flare lane.
+        box(origin+V(0,-3.38,-55),V(216,5.21,116),12,0.95)
         for j in -13...7 {
             for i in -12...12 {
                 if j >= 0 && abs(i) < 4 { continue }

@@ -109,6 +109,7 @@ struct AscentSection {
     }
     private(set) var crossings = [Crossing]()
     private(set) var corner: AscentCorner?
+    private(set) var passage: AscentPassage?
     static let runout = 6
     var drop: Crossing? { crossings.first { $0.drop } }
     var reentry: Bool { id > 0 && Self.slot(id) == 0 }
@@ -270,9 +271,12 @@ struct AscentSection {
         }
         if kind != .orbital {
             planCrossings(seed)
+            // Reserve the deep shaft before filling this hall with jumps.
+            if Self.slot(id) == 8 || (quiet && zone == .outskirts) { planPassage(seed) }
             if !reentry { planDrop(seed) }
             planHolds(seed)
             planCorner(seed)
+            if passage == nil { planPassage(seed) }
             if kind == .trail && Self.slot(id) > 0 { street.subdivide(path,start,seed) }
         }
         var xs = (path+bypass).map { $0.p.x }
@@ -299,6 +303,23 @@ struct AscentSection {
         }
     }
 
+    private mutating func planPassage(_ seed: AscentSeed) {
+        let slot = Self.slot(id)
+        guard kind == .trail || kind == .factory || kind == .viaduct else { return }
+        guard slot != 1 && slot != 7 else { return }
+        let shelf = slot == 2 || slot == 4 || slot == 8
+        let minStep = kind == .viaduct ? 26 : reentry ? 10:5
+        let lengths = shelf ? 20...(23+Int(seed.draw(id,561)*9)) : 13...(17+Int(seed.draw(id,561)*10))
+        guard let steps = stretch(seed,lengths,from:minStep,to:count-4,channel:562) else { return }
+        let run = AscentPassage(start:steps.lowerBound,end:steps.upperBound,shelf:shelf,
+                                side:seed.draw(id,563) < 0.5 ? -1:1,
+                                grade:0.30+0.18*seed.draw(id,564),
+                                speed:shelf ? 0.092+0.021*seed.draw(id,565) : 0.37+0.38*seed.draw(id,565))
+        crossings.removeAll { $0.landing+3 > run.start && $0.center-$0.span-3 < run.end }
+        run.shape(&path)
+        passage = run
+    }
+
     // Trade an ordinary crossing for a wall-to-ledge line. Reserve the
     // entire runout before bending the track. A paired grip, roll, gate
     // or piece of moving machinery must never be displaced by the turn.
@@ -319,6 +340,7 @@ struct AscentSection {
             if lower > upper { continue }
             for k in lower...upper {
                 if obstacle != .none && (k-7...k+length+5).contains(hurdle) { continue }
+                if passage?.steps.overlaps((k-3)..<(k+length+3)) == true { continue }
                 var last = i
                 if i+1 < crossings.count && crossings[i+1].missing.lowerBound-1 < k+length {
                     let other = crossings[i+1]
@@ -371,6 +393,7 @@ struct AscentSection {
             let a = c.center-c.span, b = c.landing
             guard a > 6 && b < count-5 && (!reentry || a > Self.runout+5) else { continue }
             if obstacle != .none && (a-7...b+7).contains(hurdle) { continue }
+            if passage?.steps.overlaps((a-3)..<(b+3)) == true { continue }
             if crossings.contains(where: { other in
                 if other.center == old.center { return false }
                 let tail = other.landing+(other.drop ? Self.runout+3 : 5)
@@ -444,6 +467,7 @@ struct AscentSection {
             guard c.move != .vault, end < count else { return false }
             if (kind == .turntable || kind == .lift) && start <= exit && end >= entry-1 { return false }
             if obstacle != .none && (start-5...end+6).contains(hurdle) { return false }
+            if passage?.steps.overlaps((start-3)..<(end+3)) == true { return false }
             if crossings.contains(where: { $0.center > c.center && $0.center-$0.span <= end+2 }) { return false }
             return simd_dot(path[start].forward,path[land].forward) > 0.91 &&
                    simd_dot(path[land].forward,path[end].forward) > 0.91

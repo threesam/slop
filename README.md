@@ -137,6 +137,8 @@ The route also reserves space for a bar swing or a cat leap onto a ledge. The le
 
 Where the route has room to turn, the runner can take three steps along a wall and kick across the gap. One hand catches the ledge, the other reaches around the corner and the runner swings onto stairs heading 90° away from the approach. [AscentCorner.swift](src/AscentCorner.swift) places the wall, both grip faces and the new flight. [AscentCornerMotion.swift](src/AscentCornerMotion.swift) moves the runner and both cameras around those fixed points.
 
+The pace changes with the footing. On a chute the runner sits back, skims downhill on their heels and brakes into the next stairs. At an exposed shaft the runner turns sideways, feels along the wall and pauses to look down. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) uses the distance travelled to place each shoe, so both feet can stop without pausing the world clock.
+
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 
 ```sh
@@ -153,10 +155,13 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 42 | 2.85–4.21 | A left shoulder roll off the wall |
 | 17543 | 7.84–11.13 | A run up the right wall and a left swing around a timber ledge |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
+| 17543 | 14.29–17.35 | A downhill slide through the trees |
 | 21 | 28.50–35.34 | A cat leap and pull-up leading into a bar swing |
 | 21 | 43 | Hillside houses and utility poles |
 | 17543 | 46.57–49.42 | A run along the left wall and a right swing toward the houses |
 | 21 | 60 | The shopping strip at sundown |
+| 17543 | 70.49–74.89 | A steel chute down past the storefronts |
+| 17543 | 84.61–89.59 | A sideways crossing above a shaft |
 | 42 | 81.66 | A courier on the other fork |
 | 21 | 101.56 | A walking foundry crossing the skyline |
 | 21 | 125.51 | Riding the lift |

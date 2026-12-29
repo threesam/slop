@@ -94,6 +94,7 @@ struct AscentRouteTests {
         var drops = 0, shoulders = Set<Float>(), approaches = Set<AscentSection.Crossing.Move>()
         var longRuns = 0, movesChecked = 0
         var turns = Set<Float>(), corners = 0
+        var slides = 0, shelves = 0
         for seed in [UInt64(0),21,73,149,42,UInt64.max,1<<43] {
             let route = AscentRoute(seed)
             var lastEvent = -100
@@ -132,6 +133,16 @@ struct AscentRouteTests {
                 lengths.insert(s.count)
                 precondition(s.path.count == s.count+1 && s.count >= 80)
                 var clearUntil = 0
+                if let p = s.passage {
+                    if p.shelf { shelves += 1 } else { slides += 1 }
+                    precondition(p.steps.allSatisfy { !s.gap($0) })
+                    precondition(p.start >= 5 && p.end <= s.count-4)
+                    if s.obstacle != .none { precondition(!(p.start-5...p.end+5).contains(s.hurdle)) }
+                    for c in s.crossings {
+                        let end = c.landing+(c.drop ? AscentSection.runout:c.move == .corner ? AscentCorner.runout:0)
+                        precondition(end+3 <= p.start || p.end+3 <= c.center-c.span)
+                    }
+                }
                 precondition(s.crossings.filter { $0.drop }.count <= 1)
                 for c in s.crossings {
                     moves.insert(c.move)
@@ -197,7 +208,11 @@ struct AscentRouteTests {
                     precondition(route.seed.address(s.start+i) == id)
                     precondition(abs(simd_length(a.right)-1) < 1e-5)
                     let stride = simd_distance(a.p,b.p)
-                    if let hold = s.crossings.first(where: {
+                    if let p = s.passage, p.steps.contains(i) {
+                        let t = Float(i-p.start)+0.5
+                        let dz = p.distance(t)
+                        precondition(abs(stride-hypot(dz,p.slope(t)*dz)) < 0.0001)
+                    } else if let hold = s.crossings.first(where: {
                         $0.hanging && ($0.center-$0.span..<$0.landing).contains(i)
                     }) {
                         // These are time samples through empty space. Check
@@ -281,5 +296,7 @@ struct AscentRouteTests {
         print("\(longRuns) long runs across \(movesChecked) crossings")
         precondition(kinds.count == AscentSection.Kind.allCases.count && lengths.count > 24 && branches.count == 2)
         print("Ascent route connectivity, overpasses, folds and bounded random access passed")
+        precondition(slides > 170 && shelves > 73)
+        print("\(slides) chutes and \(shelves) ledges clear of jumps, rolls and gates")
     }
 }
