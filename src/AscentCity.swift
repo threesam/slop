@@ -26,7 +26,11 @@ extension Ascent.Flight {
                 tread(index,parcel.origin+center,AscentPose(p:center,forward:north,up:up),width,0.79,true)
             } else {
                 let width = fork ? 2.68 : s.width+0.23*Float(sin(Double(index)*0.134))
-                slab(s.path,k,index,parcel.origin,width,true)
+                if s.kind == .turntable && (s.entry-1...s.exit).contains(k) {
+                    tread(index,p,s.path[k],width,0.758,true)
+                } else {
+                    slab(s.path,k,index,parcel.origin,width,true)
+                }
                 if fork { slab(s.bypass,k,index,parcel.origin,width,false) }
             }
             if s.kind == .viaduct && k%11 == 3 {
@@ -71,6 +75,7 @@ extension Ascent.Flight {
         let p = parcel.origin+s.path[mid].p
         let key = s.id
         if simd_length_squared(p) < 99*99 {
+            machinery(parcel)
             if s.kind == .viaduct { gantry(key,p) }
             if s.kind == .switchyard {
                 for j in [1,3] {
@@ -84,9 +89,7 @@ extension Ascent.Flight {
         }
         // Place the skyline outside the swept bounds, including the return
         // lanes of the switchbacks and the unselected side of a fork.
-        let lanes = s.path + s.bypass
-        let low = lanes.map { $0.p.x }.min()!
-        let high = lanes.map { $0.p.x }.max()!
+        let low = s.bounds.lowerBound, high = s.bounds.upperBound
         let runs = max(2,Int(s.displacement.z/10))
         for j in 0..<runs {
             let fraction = (Float(j)+0.5)/Float(runs)

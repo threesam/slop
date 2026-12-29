@@ -58,6 +58,10 @@ struct AscentSection {
     let entry, exit: Int
     private(set) var path = [AscentPose]()
     private(set) var bypass = [AscentPose]()
+    private(set) var bounds: ClosedRange<Float> = 0...0
+    private(set) var rotation: Float = 0
+    private(set) var travel: Float = 0
+    var liftHeight: Float { 4.2 + Float(length-15)*0.29 }
     var end: Int { start+count }
     var length: Int { exit-entry }
     var displacement: AscentVector { path[count].p }
@@ -158,6 +162,39 @@ struct AscentSection {
                 bypass[i] = Self.facing(bypass,i)
             }
         }
+        let xs = (path+bypass).map { $0.p.x }
+        bounds = xs.min()!...xs.max()!
+    }
+
+    // Move the same contacts used by feet, camera and steelwork. The turntable
+    // locks before the runner looks across the seam. The lift only rises once
+    // both feet are aboard, and reaches its landing before the exit comes up.
+    func mounted(at step: Double) -> Self {
+        guard kind == .lift || kind == .turntable else { return self }
+        let age = Float(step-Double(start+entry))
+        func smooth(_ t: Float) -> Float {
+            let u = min(1,max(0,t))
+            return u*u*(3-2*u)
+        }
+        var result = self
+        if kind == .lift {
+            let y = liftHeight*smooth((age-2.5)/(Float(length)-9))
+            result.travel = y
+            for i in entry...count { result.path[i].p.y += i < exit ? y : liftHeight }
+        } else {
+            let release = smooth((age-Float(length)-8)/16)
+            let angle = sign*1.21*(smooth((-age-5)/18)-release)
+            result.rotation = angle
+            if angle == 0 { return result }
+            let origin = (path[entry].p+path[exit-1].p)*0.5
+            let axis = simd_quatf(angle:angle,axis:AscentVector(0,1,0))
+            for i in entry..<exit {
+                let p = path[i]
+                result.path[i] = AscentPose(p: origin+axis.act(p.p-origin),
+                                            forward: axis.act(p.forward),up:p.up)
+            }
+        }
+        return result
     }
 
     private static func facing(_ points: [AscentPose], _ i: Int) -> AscentPose {
@@ -181,7 +218,7 @@ final class AscentRoute {
             cached = cached.filter { range.contains($0.key) }
             for i in range where cached[i] == nil { cached[i] = AscentSection(seed,i) }
         }
-        return AscentWindow(step,range.map { cached[$0]! })
+        return AscentWindow(step,range.map { cached[$0]!.mounted(at:step) })
     }
 }
 

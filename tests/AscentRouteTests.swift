@@ -25,6 +25,28 @@ struct AscentRouteTests {
                     precondition((0.63...1.2).contains(simd_distance(a.p,b.p)))
                     precondition(simd_dot(a.up,b.up) > 0.96)
                 }
+                if s.kind == .turntable || s.kind == .lift {
+                    let begin = Double(s.start+s.entry)
+                    let first = s.mounted(at:begin-24)
+                    let atEntry = s.mounted(at:begin)
+                    let inside = s.mounted(at:begin+Double(s.length)/2)
+                    let docked = s.mounted(at:Double(s.start+s.exit)-6)
+                    let last = s.mounted(at:Double(s.start+s.exit)+25)
+                    for pose in [first,atEntry,inside,docked,last] {
+                        let a = pose.path[s.entry].p, b = pose.path[s.exit-1].p
+                        let span = simd_distance(s.path[s.entry].p,s.path[s.exit-1].p)
+                        precondition(abs(simd_distance(a,b)-span) < 0.0001)
+                        precondition(pose.displacement == atEntry.displacement)
+                    }
+                    precondition(atEntry.path[s.entry].p == s.path[s.entry].p)
+                    if s.kind == .lift {
+                        precondition(inside.travel > 0 && inside.travel < s.liftHeight)
+                        precondition(first.travel == 0 && docked.travel == s.liftHeight)
+                    } else {
+                        precondition(first.rotation == -last.rotation && abs(first.rotation) > 1)
+                        precondition(atEntry.rotation == 0 && inside.rotation == 0 && docked.rotation == 0)
+                    }
+                }
                 if s.kind == .fold {
                     precondition(s.path.contains { $0.up.y < -0.999 })
                 }
