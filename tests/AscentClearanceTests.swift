@@ -38,5 +38,37 @@ struct AscentClearanceTests {
             }
         }
         print("Ascent camera clearance passed at \(samples) positions")
+
+        // Check every displayed frame of a left wall dismount and a right
+        // leap. These decks are upright, with y = 0 at the runner's feet.
+        var shoulders = Set<Float>(), contacts = 0
+        for (seed,ticks) in [(UInt64(21),970...1045),(73,925...1000)] {
+            let route = AscentRoute(seed)
+            for tick in ticks {
+                let t = Double(tick)/60
+                let pov = Ascent.Flight(t,route,firstPerson:true)
+                guard let roll = pov.motion.roll else { continue }
+                let chase = Ascent.Flight(t,route,firstPerson:false)
+                for shot in [pov,chase] {
+                    let eye = xyz(shot.camera(1.6).eye)
+                    precondition(!shot.blocks.contains { obstructs(eye,$0) },"blocked roll at \(seed) \(tick)")
+                }
+                // Exclude workers on other flights. The dark hood and
+                // visor are the two parts with these fabric tones.
+                let actor = chase.rounded.filter { simd_length(xyz($0.center)) < 2 }
+                let hood = actor.filter { $0.center.w == 3 && ($0.z.w == 1.28 || $0.z.w == 1.18) }
+                precondition(hood.count == 2 && hood.allSatisfy { $0.lowestRing > 0.08 })
+                let arms = pov.rounded.filter { simd_length(xyz($0.center)) < 2 }
+                precondition(!arms.isEmpty && arms.allSatisfy { $0.lowestRing >= 0 })
+                if roll.tuck == 1 {
+                    let bottom = actor.map(\.lowestRing).min()!
+                    precondition((0...0.015).contains(bottom),"lost deck contact at \(seed) \(tick)")
+                    contacts += 1
+                    shoulders.insert(roll.side)
+                }
+            }
+        }
+        precondition(contacts > 50 && shoulders.count == 2)
+        print("Ascent roll clearance and shoulder contact passed on both sides")
     }
 }

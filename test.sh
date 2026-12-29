@@ -78,6 +78,13 @@ printf '0 0\n2920 0\n' | PIXEL_SEED=73 ./build/slop --ascent --driven --raw 320 
 tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
 PIXEL_SEED=73 ./build/slop --ascent --raw 320 180 60 1 48.666666666666664 12 > "$tmp/cold"
 cmp "$tmp/cold" "$tmp/joined"
+# Rejoin at the inverted part of a shoulder roll after a long seek.
+for view in --ascent --ascent-chase; do
+  printf '0 0\n1008 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/roll"
+  tail -c $((320 * 180 * 4)) "$tmp/roll" > "$tmp/joined"
+  PIXEL_SEED=21 ./build/slop "$view" --raw 320 180 60 1 16.8 12 > "$tmp/cold"
+  cmp "$tmp/cold" "$tmp/joined"
+done
 echo "Ascent motion, seeds, replay, late joins, viewpoints and scene selection passed"
 ./build/slop --fireside-portrait --frame "$tmp/talk.png" 7 17 640x360
 ./build/slop --fireside-portrait --frame "$tmp/reply.png" 10 17 640x360

@@ -14,6 +14,7 @@ struct AscentMotion {
     let road: AscentWindow
     let crossing: AscentSection.Crossing?
     let distance: Float
+    let roll: Roll?
 
     init(_ seconds: Double, _ route: AscentRoute) {
         time = seconds
@@ -37,13 +38,80 @@ struct AscentMotion {
         let local = step-Double(section.start)
         crossing = section.crossings.first { abs(local-Double($0.center)) < Double($0.span+3) }
         distance = Float(local-Double(crossing?.center ?? 0))
+        // Recovery outlasts the jump. Derive both phases from the same
+        // touchdown so a cold seek can land halfway through a roll.
+        if let drop = section.drop {
+            roll = Roll(Float(local-Double(drop.landing)),drop.side)
+        } else {
+            roll = nil
+        }
     }
 
     var relative: Float { Float(step-Double(road.current.start+road.current.hurdle)) }
 
-    private func blend(_ x: Float) -> Float {
+    private static func ease(_ x: Float) -> Float {
         let t = min(1,max(0,x))
         return t*t*(3-2*t)
+    }
+
+    private func blend(_ x: Float) -> Float { Self.ease(x) }
+
+    struct Roll {
+        static let duration = Float(AscentSection.runout)-0.2
+        let side, age, tuck, support: Float
+        let body, eyes: simd_quatf
+
+        init?(_ age: Float, _ side: Float) {
+            let end = Self.duration
+            guard age > 0 && age < end else { return nil }
+            self.age = age
+            self.side = side
+            tuck = ease((age-0.2)/1.32)*ease((end-age)/1.45)
+            support = ease((age-0.12)/1.04)*ease((2.02-age)/0.62)
+            // Roll from the loaded shoulder across the back to the opposite
+            // hip. Ease into a steady turn, then brake before the next plant.
+            let axis = simd_normalize(Vector(1,0,-0.34*side))
+            func turn(_ fraction: Float) -> simd_quatf {
+                let u = min(1,max(0,fraction))
+                let ramp: Float = 0.20
+                let speed = 1/(1-ramp)
+                let t = min(u,1-u)
+                let arc = t < ramp ? t*t/(2*ramp) : t-ramp*0.5
+                let phase = u < 0.5 ? arc*speed : 1-arc*speed
+                return simd_quatf(angle:phase*2*Float.pi,axis:axis)
+            }
+            body = turn((age-0.72)/(end-1.58))
+            eyes = turn(age/end)
+        }
+
+        let pivot = Vector(0,0.50,0.04)
+        var shift: Vector { Vector(side*0.17*tuck,0,0) }
+
+        func position(_ p: Vector) -> Vector {
+            pivot + shift + body.act(p-pivot)
+        }
+
+        func camera(_ gaze: Gaze) -> Gaze {
+            // Keep the lens close to the axis through the fastest part of
+            // the tuck. Transport both axes through vertical and inversion.
+            let close = ease(age/1.94)*ease((Self.duration-age)/2.02)
+            let head = pivot + shift + eyes.act(Vector(-side*0.066,0.078,0.082))
+            return Gaze(eye:gaze.eye+(head-gaze.eye)*close,
+                        forward:eyes.act(gaze.forward),right:eyes.act(gaze.right))
+        }
+    }
+
+    // The hand lands on the second panel ahead of the boots. Hold it in
+    // the deck frame as the torso passes over it.
+    var rollPalm: Vector {
+        guard let roll, let drop = road.current.drop else { return .zero }
+        let pad = road.contact(road.current.start+drop.landing+2)
+        return road.frame.local(pad.p + pad.world(Vector(roll.side*0.36,0.072,-0.15)))
+    }
+
+    func skippedStride(_ index: Int) -> Bool {
+        guard let drop = road.current.drop else { return false }
+        return (1..<AscentSection.runout).contains(index-road.current.start-drop.landing)
     }
 
     func action(_ obstacle: AscentSection.Obstacle) -> Float {
@@ -150,7 +218,7 @@ struct AscentMotion {
         let normal = road.frame.local(road.contact(k).up)
         let landing = road.frame.local(road.contact(k+2).up)
         let tilt = normal + (landing-normal)*ease
-        let pitch = atan2(tilt.z,tilt.y) + swing*(0.32 + 0.27*cos(s*Float.pi))
+        var pitch = atan2(tilt.z,tilt.y) + swing*(0.32 + 0.27*cos(s*Float.pi))
         if let crossing, air > 0 {
             let sign: Float = side == 0 ? -1 : 1
             let lead = sign*crossing.side
@@ -167,6 +235,12 @@ struct AscentMotion {
             }
             p += (foot-p)*fold
         }
+        if let roll {
+            let sign: Float = side == 0 ? -1 : 1
+            let foot = Vector(0.16*sign,0.21+0.04*roll.side*sign,-0.24)
+            p += (foot-p)*roll.tuck
+            pitch += (0.18-pitch)*roll.tuck
+        }
         let slide = action(.slide)
         let skate = Vector(side == 0 ? -0.14:0.14,0.105,side == 0 ? 0.64:0.48)
         return (p+(skate-p)*slide,pitch+(0.03-pitch)*slide)
@@ -176,15 +250,21 @@ struct AscentMotion {
     var pelvis: Vector {
         let dip = 0.225*action(.duck) + 0.55*action(.slide) + 0.12*action(.ledge)
         let weight = 0.13*load+0.19*impact
-        return Vector(lateral-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip-weight,0)
+        let hips = Vector(lateral-cos(beat)*0.042,0.768-0.034*cos(beat*2)+lift+climb-dip-weight,0)
+        return hips + (Vector(0,0.46,-0.15)-hips)*(roll?.tuck ?? 0)
     }
-    var hip: Vector { Vector(0.103,0,0.048*sin(beat)) }
+    var hip: Vector { Vector(0.103,0,0.048*sin(beat)*(1-(roll?.tuck ?? 0))) }
 
     struct Gaze {
         let eye, forward, right: Vector
     }
 
     var gaze: Gaze {
+        let view = runningGaze
+        return roll?.camera(view) ?? view
+    }
+
+    var runningGaze: Gaze {
         // Look several strides ahead on the continuous route. Aiming
         // at individual treads would make the horizon jump on every step.
         let ahead = point(step+4.5)

@@ -14,6 +14,8 @@ Imagine the run looks good for a minute, then the viewer loses the stairs, sees 
 
 ## Cinematics
 
+**A roll looks like a camera spin.** Watch seed 21 from 16.25 to 17.38 seconds and seed 73 from 15.52 to 16.63 in both views. Check that the glove stays put as the body goes past it. The shoulder should touch down before the back and the hood should clear the deck. In first person the steel passes overhead and the next flight comes back into view as the runner stands. The clearance test samples these rolls at 60 Hz. If you change the rounded mesh in `solidVertex`, keep its latitude rings in sync with `lowestRing` in the chase pose.
+
 **The vault feels like a camera snap.** Let the runner spot the rail before planting a palm and look through the landing as the hand releases. Check seed 21 around 1.91 seconds, then watch the same move in chase view. The next flight should stay in frame. Across the first five minutes of the six seeds below, the fastest vault turn fell from about 253°/s to 144°/s, sampling the camera’s world direction at 60 Hz. Comfort still needs a human viewing the sequence at full speed.
 
 **Every obstacle feels the same.** Let the steep part of an inversion stand on its own. Keep two moves per quiet factory and allow one low rail on a straight approach. Across sections 0 through 160 of seeds 0, 21, 42, 73, 149 and `UInt64.max`, that reduced streaks of five or more identical moves from 118 to 28. The longest streak was still eight leaps. Check the transitions between sections 89 and 90 of seed 149 before adding more jump variants.

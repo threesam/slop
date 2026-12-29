@@ -11,12 +11,15 @@ struct AscentMotionTests {
         var pursuit: Float = 0
         var fastest: Double = 0
         var peak: Float = 0
+        var rolls = 0, bracesOnDeck = 0, rollPeak: Float = 0
+        var shoulders = Set<Float>()
         var rain: Float = 0, steam: Float = 0, outage: Float = 0, flash: Float = 0
         var visited = Set<AscentSection.Kind>()
         for (start, seed) in [(0.0,UInt64(21)), (0,73), (86400,0), (1_999_500,UInt64.max)] {
             let route = AscentRoute(seed)
             var previous = AscentMotion(start,route)
             var lastView = previous.gaze
+            var rotation: Float = 0
             for frame in 1...48000 {
                 let run = AscentMotion(start + Double(frame)/144,route)
                 visited.insert(run.road.current.kind)
@@ -65,22 +68,51 @@ struct AscentMotionTests {
                         landings += 1
                     }
                 }
-                precondition((0.60...(1.62+run.lift)).contains(view.eye.y) && view.eye.z > 0)
+                if let roll = run.roll {
+                    let drop = section.drop!
+                    precondition(drop.side == roll.side && !run.gap(run.base))
+                    precondition(abs(run.step-Double(section.start+drop.landing)-Double(roll.age)) < 1e-5)
+                    precondition((0.35...1.50).contains(view.eye.y) && view.eye.z > -0.10)
+                    if roll.support == 1 {
+                        let panel = run.road.contact(section.start+drop.landing+2)
+                        let offset = panel.local(run.road.frame.world(run.rollPalm)-panel.p)
+                        precondition(simd_distance(offset,AscentVector(roll.side*0.36,0.072,-0.15)) < 0.0001)
+                        bracesOnDeck += 1
+                    }
+                    if abs(roll.age-AscentMotion.Roll.duration/2) < 0.026 {
+                        precondition(roll.tuck == 1 && view.eye.y < 0.5 && view.forward.z < -0.65)
+                        precondition(simd_cross(view.forward,view.right).y < -0.9)
+                        shoulders.insert(roll.side)
+                    }
+                    let last = previous.roll?.eyes ?? simd_quatf(angle:0,axis:AscentVector(1,0,0))
+                    rotation += (roll.eyes*last.inverse).angle
+                } else {
+                    precondition((0.60...(1.62+run.lift)).contains(view.eye.y) && view.eye.z > 0)
+                    if previous.roll != nil {
+                        precondition(abs(rotation-2*Float.pi) < 0.01)
+                        rotation = 0
+                        rolls += 1
+                    }
+                }
                 precondition(abs(simd_length(view.forward)-1) < 0.0001)
                 precondition(abs(simd_length(view.right)-1) < 0.0001)
                 precondition(abs(simd_dot(view.right,view.forward)) < 0.0001)
                 let world = run.road.frame.world(view.forward)
                 let before = previous.road.frame.world(lastView.forward)
                 let turn = simd_distance(world,before)*144*180/Float.pi
-                peak = max(peak,turn)
-                precondition(turn < 190, "abrupt gaze change")
-                precondition(simd_distance(view.eye,lastView.eye) < 0.038, "abrupt head movement at \(run.step)")
-                let target = run.point(run.step+4) - view.eye
-                let depth = simd_dot(target,view.forward)
-                let vertical = simd_cross(view.forward,view.right)
+                let turning = run.roll != nil || previous.roll != nil
+                if turning { rollPeak = max(rollPeak,turn) } else { peak = max(peak,turn) }
+                precondition(turn < (turning ? 590 : 190), "abrupt gaze change \(turn)")
+                precondition(simd_distance(view.eye,lastView.eye) < (turning ? 0.052 : 0.038), "abrupt head movement at \(run.step)")
+                // The stairs must stay framed until the tuck and be visible
+                // immediately on recovery. Check the base shot throughout.
+                let framed = run.roll == nil ? view : run.runningGaze
+                let target = run.point(run.step+4) - framed.eye
+                let depth = simd_dot(target,framed.forward)
+                let vertical = simd_cross(framed.forward,framed.right)
                 let slope = simd_dot(target,vertical) / depth
                 precondition(depth > 1.55 && (-0.65...0.68).contains(slope), "lost next flight")
-                precondition(abs(simd_dot(target,view.right)/depth) < 0.20+0.44*run.air, "off center \(run.step)")
+                precondition(abs(simd_dot(target,framed.right)/depth) < 0.20+0.44*run.air, "off center \(run.step)")
                 if run.plant > 0.99 && run.distance < -0.73 {
                     let hand = run.palm-view.eye
                     let z = simd_dot(hand,view.forward)
@@ -110,7 +142,9 @@ struct AscentMotionTests {
                     if side == k%2 && abs(run.step-Double(k)) < 0.17 && run.action(.slide) == 0 {
                         let tread = run.road.contact(k)
                         let offset = tread.local(run.road.frame.world(leg.foot)-tread.p)
-                        if run.gap(k) {
+                        if run.skippedStride(k) {
+                            precondition(run.roll != nil && leg.foot.y > 0.10)
+                        } else if run.gap(k) {
                             precondition(run.lift > 0 && offset.y > 0.35)
                         } else {
                             let planted = SIMD3<Float>(side == 0 ? -0.115 : 0.115,0.092,-0.002)
@@ -126,6 +160,8 @@ struct AscentMotionTests {
         precondition(actions.count == AscentSection.Obstacle.allCases.count && fastest > 5.76)
         precondition(jumps >= 20 && contacts > 30000 && inverted > 50, "\(jumps) jumps, \(contacts) plants, \(inverted) inverted")
         precondition(moves.count == 3 && braces > 10 && landings > 100)
+        precondition(rolls > 15 && shoulders.count == 2 && bracesOnDeck > rolls*3)
+        print("\(rolls) rolls over both shoulders, fastest rolling gaze change \(rollPeak) degrees/s")
         print("\(jumps) jumps, \(contacts) boot plants, \(braces) wall brace samples")
         print("Fastest gaze change \(peak) degrees/s")
         precondition(visited.count == AscentSection.Kind.allCases.count)

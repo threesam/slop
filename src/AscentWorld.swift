@@ -1,6 +1,27 @@
 import Foundation
 import simd
 
+extension Ascent.Solid {
+    // Match the eight latitude rings in solidVertex, including the rounded
+    // end caps. The full circle bounds the twelve vertices on each ring.
+    private static let rings = (0...7).map { i -> (Float,Float,Float) in
+        let t = Float(i)/7
+        let slope = sin((t-0.5)*Float.pi)
+        return (t,slope,sqrt(max(0,1-pow(abs(slope),7))))
+    }
+
+    var lowestRing: Float {
+        let height = y.y*(1+0.58*surface.x/surface.y)
+        let radius = hypot(x.y,z.y)
+        var bottom = Float.infinity
+        for (t,slope,profile) in Self.rings {
+            let r = radius*profile*(1+t*(x.w-1))
+            bottom = min(bottom,height*slope-r)
+        }
+        return center.y+bottom
+    }
+}
+
 extension Ascent {
     final class Flight {
         let motion: AscentMotion
@@ -43,7 +64,7 @@ extension Ascent {
             let yaw = Float(sin(motion.time*0.51 + motion.phase))
             let low = motion.action(.slide)+motion.action(.duck)
             let eye = motion.road.frame.local(past.p+past.up*(2.42-0.83*low)+past.right*yaw*0.46)
-            let look = motion.point(motion.step+1.6)+up*1.30
+            let look = motion.point(motion.step+1.6)+up*(1.30-0.58*(motion.roll?.tuck ?? 0))
             let forward = simd_normalize(look-eye)
             let right = simd_normalize(simd_cross(up,forward))
             return AscentMotion.Gaze(eye:eye,forward:forward,right:right)
@@ -124,20 +145,26 @@ extension Ascent {
         }
 
         private func arms(_ gaze: AscentMotion.Gaze) {
-            let right = simd_normalize(simd_cross(up,gaze.forward))
-            let forward = simd_cross(right,up)
+            // Unwind before finding the horizontal. A world-up cross product
+            // alone would flip the sleeves as the runner looks straight down.
+            let roll = motion.roll
+            let level = roll?.eyes.inverse.act(gaze.forward) ?? gaze.forward
+            let across = simd_normalize(simd_cross(up,level))
+            let right = roll?.eyes.act(across) ?? across
+            let vertical = roll?.eyes.act(up) ?? up
+            let forward = simd_cross(right,vertical)
             let jump = motion.air
             for side: Float in [-1,1] {
                 let out = right*side
                 let cycle = side*cos(motion.beat+0.79)
                 let swing = cycle*(1.26-0.26*cycle*cycle)
                 let reach = motion.plant + motion.wall*0.45
-                let shoulder = gaze.eye + out*Float(0.20) - up*(0.21+0.12*motion.plant)
+                let shoulder = gaze.eye + out*Float(0.20) - vertical*(0.21+0.12*motion.plant)
                     - forward*(0.15-0.21*reach)
-                let upper = out*(0.092+0.22*jump) - up*(0.24-0.085*swing*swing)
+                let upper = out*(0.092+0.22*jump) - vertical*(0.24-0.085*swing*swing)
                     + forward*(0.32*swing-0.052)
                 var elbow = shoulder + simd_normalize(upper)*0.34
-                let drive = forward*Float(0.38) + up*(0.13+0.23*swing)
+                let drive = forward*Float(0.38) + vertical*(0.13+0.23*swing)
                 var forearm = simd_normalize(drive-out*0.052)
                 var wrist = elbow + forearm*0.30
                 let skid = motion.action(.slide)
@@ -151,9 +178,23 @@ extension Ascent {
                     wrist += (target-wrist)*motion.reach
                 }
                 traverse(side,shoulder,&elbow,&wrist)
-                let contact = side == motion.side ? max(motion.plant,motion.wall) : 0
+                let brace = side == roll?.side ? (roll?.support ?? 0) : 0
+                if let roll {
+                    let bent = shoulder + out*Float(0.12) - vertical*Float(0.27) + forward*Float(0.13)
+                    let glove = bent - out*Float(0.17) + vertical*Float(0.12) + forward*Float(0.19)
+                    elbow += (bent-elbow)*roll.tuck
+                    wrist += (glove-wrist)*roll.tuck
+                    if brace > 0 {
+                        let pin = motion.rollPalm
+                        let crook = (shoulder+pin)*Float(0.5) + out*Float(0.115) - north*Float(0.09)
+                        elbow += (crook-elbow)*brace
+                        wrist += (pin-wrist)*brace
+                    }
+                }
+                let contact = max(brace,side == motion.side ? max(motion.plant,motion.wall) : 0)
                 forearm = simd_normalize(wrist-elbow)
-                forearm = simd_normalize(forearm+(forward-forearm)*max(motion.reach,contact))
+                let along = forward + (north-forward)*brace
+                forearm = simd_normalize(forearm+(along-forearm)*max(motion.reach,contact))
                 cloth(shoulder,elbow,0.105,0.078,4)
                 cloth(elbow,wrist-forearm*0.021,0.076,0.055,4)
                 cloth(wrist-forearm*0.025,wrist,0.052,0.045,3,2)
@@ -161,7 +202,7 @@ extension Ascent {
 
                 let closed = simd_cross(forearm,right)
                 let open = right*side
-                let thumbSide = simd_normalize(closed+(open-closed)*motion.plant*contact)
+                let thumbSide = simd_normalize(closed+(open-closed)*max(brace,motion.plant*contact))
                 let palm = simd_cross(forearm,thumbSide)*side
                 cloth(wrist+forearm*0.015,wrist+forearm*0.056,0.038,0.039,3,2.2)
                 for finger in 0..<4 {
@@ -183,13 +224,16 @@ extension Ascent {
         func runner() {
             let beat = motion.beat, gait = sin(beat), twist = cos(beat)
             let jump = motion.air, pelvis = motion.pelvis
+            let tuck = motion.roll?.tuck ?? 0, lead = motion.roll?.side ?? 0
+            func curl(_ running: V, _ curled: V) -> V { running+(curled-running)*tuck }
             let duck = motion.action(.duck), skid = motion.action(.slide)
             let lean = duck+motion.action(.ledge)+motion.plant
             let height = 0.48-0.09*jump-0.24*lean-0.17*skid
-            let neck = pelvis + Vector(0.045*twist,height,0.28+jump*0.12+0.19*lean-0.61*skid)
-            let back = neck - pelvis
+            let spine = Vector(0.045*twist,height,0.28+jump*0.12+0.19*lean-0.61*skid)
+            let back = curl(spine,V(0,0.38,0.33))
+            let neck = pelvis+back
             let hip = motion.hip
-            let shoulder = Vector(0.193,0.034*twist,-0.092*gait)
+            let shoulder = curl(V(0.193,0.034*twist,-0.092*gait),V(0.188,0.096*lead,0.083*lead))
             // 3 is fabric in shadow, 4 is the dyed oilskin, 5 is retroreflective trim.
             cloth(pelvis-hip, pelvis+hip, 0.115,0.115,3)
             for i in 0...1 {
@@ -217,18 +261,38 @@ extension Ascent {
                     elbow += (brace-elbow)*motion.reach
                 }
                 traverse(sign,arm,&elbow,&hand)
+                if let roll = motion.roll {
+                    // Fold the free arm around the knees. Scoop the planted
+                    // arm underneath the chest as the shoulder takes over.
+                    elbow = curl(elbow,arm+V(sign*0.095,-0.26,0.094))
+                    hand = curl(hand,pelvis+V(sign*0.14,0.015,0.31))
+                    if sign == lead && roll.support > 0 {
+                        let pin = roll.pivot + roll.body.inverse.act(motion.rollPalm-roll.shift-roll.pivot)
+                        hand += (pin-hand)*roll.support
+                        let bend = (arm+hand)*0.5+V(sign*0.12,0,-0.08)
+                        elbow += (bend-elbow)*roll.support
+                    }
+                }
                 cloth(arm,elbow,0.106,0.08,4,0.79)
                 cloth(elbow,hand,0.083,0.058,4,0.93)
                 cloth(arm+(elbow-arm)*0.35,arm+(elbow-arm)*0.45,0.099,0.098,5)
-                cloth(hand,hand+(hand-elbow)*0.24,0.063,0.047,3)
+                var fingers = (hand-elbow)*Float(0.24)
+                if let roll = motion.roll, sign == lead {
+                    fingers += (roll.body.inverse.act(north)*0.078-fingers)*roll.support
+                }
+                cloth(hand,hand+fingers,0.063,0.047,3)
             }
             let hem = pelvis + up*0.056 - north*0.053
             cloth(hem,neck,0.188,0.225,4,1,flat:0.74)
             cloth(hem-up*0.023,hem+up*0.039,0.199,0.196,4,0.76,flat:0.83)
-            cloth(neck,neck+Vector(0,0.105,0.045),0.17,0.136,4,0.78)
-            let hood = neck + Vector(0,0.165,0.096)
-            cloth(hood-up*0.05,hood+up*0.081+north*0.043,0.144,0.12,3,1.28,flat:1.06)
-            cloth(hood+up*0.074,hood+up*0.086+north*0.13,0.114,0.111,3,1.18,flat:0.64)
+            // Tuck the chin away from the weight-bearing shoulder.
+            let crown = simd_normalize(curl(up,V(-0.87*lead,0.15,0.55)))
+            let face = simd_normalize(simd_cross(east,crown))
+            cloth(neck,neck+crown*0.105+face*0.045,0.17,0.136,4,0.78)
+            let chin = neck + V(-0.035*lead,-0.035,-0.055)*tuck
+            let hood = chin + crown*0.165 + face*0.096
+            cloth(hood-crown*0.05,hood+crown*Float(0.081)+face*Float(0.043),0.144,0.12,3,1.28,flat:1.06)
+            cloth(hood+crown*0.074,hood+crown*Float(0.086)+face*Float(0.13),0.114,0.111,3,1.18,flat:0.64)
             let pack = pelvis + back*0.64 - north*0.176
             cloth(pack-back*0.23,pack+back*0.20,0.145,0.151,3,1.45,flat:0.62)
             for s: Float in [-1,1] {
@@ -244,11 +308,41 @@ extension Ascent {
                     let f = Float(k)/9
                     let wave = Float((motion.time*9.8).truncatingRemainder(dividingBy: 2*Double.pi))-f*6+Float(j)
                     let drift = Vector(-0.14 - f*(0.46 + 0.13*sin(wave)),-f*(0.28+0.10*sin(wave+0.7)),-f*0.76)
-                    let b = neck + drift*(1-Float(j)*0.32)
+                    let b = neck + curl(drift*(1-Float(j)*0.32),V(-0.135,-0.22*f,-0.28*f))
                     bar(a,b,(1-0.6*f)*0.054,4,1.46)
                     a = b
                 }
             }
+            if let roll = motion.roll { rollRunner(roll) }
+        }
+
+        // Only the actor exists in the buffers here. Settle the rotating
+        // silhouette onto the flat pad as contact moves from palm to back
+        // to sole.
+        private func rollRunner(_ roll: AscentMotion.Roll) {
+            func rotate(_ row: Row) -> Row {
+                Row(roll.body.act(V(row.x,row.y,row.z)),row.w)
+            }
+            func turn(_ solid: inout Solid) {
+                let c = solid.center
+                solid.center = Row(roll.position(V(c.x,c.y,c.z)),c.w)
+                solid.x = rotate(solid.x)
+                solid.y = rotate(solid.y)
+                solid.z = rotate(solid.z)
+            }
+            var bottom = Float.infinity
+            for i in rounded.indices {
+                turn(&rounded[i])
+                bottom = min(bottom,rounded[i].lowestRing)
+            }
+            for i in blocks.indices {
+                turn(&blocks[i])
+                let s = blocks[i]
+                bottom = min(bottom,s.center.y-abs(s.x.y)-abs(s.y.y)-abs(s.z.y))
+            }
+            let settle = (0.004-bottom)*min(1,roll.tuck*1.6)
+            for i in rounded.indices { rounded[i].center.y += settle }
+            for i in blocks.indices { blocks[i].center.y += settle }
         }
 
         func cable(_ a: Vector, _ b: Vector, _ sag: Float, _ radius: Float) {
@@ -293,7 +387,7 @@ extension Ascent {
         // Short ballistic splashes start from the actual boot contact.
         func spray() {
             if motion.action(.slide) > 0.3 || weather.rain < 0.08 { return }
-            for i in (motion.base-2)...(motion.base+1) where !motion.gap(i) {
+            for i in (motion.base-2)...(motion.base+1) where !motion.gap(i) && !motion.skippedStride(i) {
                 let t = Float(motion.step+0.21-Double(i))/AscentMotion.cadence
                 if t <= 0 || t > 0.44 { continue }
                 let pose = motion.road.contact(i)
