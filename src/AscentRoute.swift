@@ -1,0 +1,221 @@
+import Foundation
+import simd
+
+// The address, not the order in which a view visits it, owns each draw.
+struct AscentSeed {
+    let value: UInt64
+
+    func draw(_ address: Int, _ channel: Int) -> Float {
+        var n = value &+ UInt64(truncatingIfNeeded: address) &* 0x9e3779b97f4a7c15
+        n ^= UInt64(channel) &* 0xd1b54a32d192ed03
+        n = (n ^ (n >> 30)) &* 0xbf58476d1ce4e5b9
+        n = (n ^ (n >> 27)) &* 0x94d049bb133111eb
+        return Float((n ^ (n >> 31)) >> 40) / 16777216
+    }
+
+    // Jitter the parcel boundaries, leaving at least 80 footfalls per parcel.
+    func start(_ id: Int) -> Int {
+        id*96 + (id == 0 ? 0 : Int(draw(id, 0)*17)-8)
+    }
+
+    func address(_ step: Int) -> Int {
+        let guess = Int(floor(Double(step)/96))
+        if step < start(guess) { return guess-1 }
+        return step >= start(guess+1) ? guess+1 : guess
+    }
+}
+
+typealias AscentVector = SIMD3<Float>
+
+struct AscentPose {
+    var p: AscentVector
+    let forward, up: AscentVector
+    var right: AscentVector { simd_cross(up, forward) }
+
+    func world(_ v: AscentVector) -> AscentVector {
+        right*v.x + up*v.y + forward*v.z
+    }
+
+    func local(_ v: AscentVector) -> AscentVector {
+        AscentVector(simd_dot(v,right),simd_dot(v,up),simd_dot(v,forward))
+    }
+
+    func toward(_ b: AscentPose, _ t: Float) -> AscentPose {
+        let y = simd_normalize(up + (b.up-up)*t)
+        let z = forward + (b.forward-forward)*t
+        return AscentPose(p: p+(b.p-p)*t, forward: simd_normalize(z-y*simd_dot(y,z)), up: y)
+    }
+}
+
+struct AscentSection {
+    enum Kind: CaseIterable {
+        case switchyard, shaft, switchback, fold, turntable, lift, factory, viaduct
+    }
+
+    let id, start, count: Int
+    let kind: Kind
+    let sign, width, rise: Float
+    let entry, exit: Int
+    private(set) var path = [AscentPose]()
+    private(set) var bypass = [AscentPose]()
+    var end: Int { start+count }
+    var length: Int { exit-entry }
+    var displacement: AscentVector { path[count].p }
+
+    static func heading(_ angle: Float) -> AscentVector {
+        AscentVector(sin(angle),0,cos(angle))
+    }
+
+    init(_ seed: AscentSeed, _ id: Int) {
+        self.id = id
+        start = seed.start(id)
+        count = seed.start(id+1)-start
+        func r(_ k: Int) -> Float { seed.draw(id,k) }
+        // A weighted choice that discourages consecutive identical set pieces.
+        let menu: [Kind] = [.switchyard,.shaft,.switchback,.turntable,.factory,.viaduct,
+                            .lift,.switchyard,.factory,.fold,.turntable,.shaft,.viaduct]
+        let pick = Int(r(1)*Float(menu.count))
+        let previous = Int(seed.draw(id-1,1)*Float(menu.count))
+        kind = menu[pick] == menu[previous] ? menu[(pick+1)%menu.count] : menu[pick]
+        sign = r(2) < 0.5 ? -1 : 1
+        width = 2.43 + r(3)*1.02
+        rise = 0.218 + 0.056*r(4)
+        switch kind {
+        case .turntable, .lift:
+            entry = 25+Int(18*r(5))
+            exit = entry + 15 + Int(10*r(6))
+        case .fold:
+            entry = 22+Int(6*r(5))
+            exit = count-11-Int(4*r(6))
+        default:
+            entry = 12+Int(7*r(5))
+            exit = count-13-Int(6*r(6))
+        }
+        path.reserveCapacity(count+1)
+        let vertical = AscentVector(0,1,0)
+        let span = Float(length)
+        let turn = sign*(1.05+0.28*r(7))
+        let arc = (length-10)/2
+        let ramp = 12
+        let returnCount = 10+Int(6*r(8))
+        let half = (length-returnCount)/2
+        let wave = sign*(0.23+0.48*r(9))
+        // Integrate in local metres so the first and last frames at every
+        // connection are upright and point along the same axis.
+        func basis(_ s: Float) -> AscentPose {
+            let u = min(span,max(0,s-Float(entry)))
+            var yaw: Float = 0, pitch: Float = 0
+            switch kind {
+            case .shaft: yaw = sign*2*Float.pi*u/span
+            case .switchback:
+                let bend = Float(half)
+                yaw = sign*Float.pi*min(1,min(u,span-u)/bend)
+            case .fold:
+                yaw = turn*min(1,min(s/Float(entry-4),(Float(count)-s)/Float(count-exit)))
+                pitch = Float.pi*min(1,min(u,span-u)/Float(arc))
+            case .turntable:
+                let approach = min(s-Float(entry),Float(exit)-s)
+                yaw = 0.52*sign*max(0,min(1,1+approach/Float(ramp)))
+            case .switchyard: break
+            case .factory, .viaduct, .lift:
+                let angle = Float.pi*s/Float(count)
+                yaw = wave*sin(2*angle)*sin(angle)
+            }
+            let along = Self.heading(yaw)
+            return AscentPose(p: .zero, forward: along*cos(pitch)+vertical*sin(pitch),
+                              up: vertical*cos(pitch)-along*sin(pitch))
+        }
+        var p = AscentVector.zero
+        for i in 0...count {
+            var contact = basis(Float(i))
+            contact.p = p
+            path.append(contact)
+            let tangent = basis(Float(i)+0.5)
+            let onWall = kind == .fold && (entry..<exit).contains(i)
+            let height: Float = onWall ? 0 : rise
+            p += tangent.forward * (kind == .switchyard ? 0.674 : 0.755) + tangent.up*height
+        }
+        if kind == .switchyard {
+            // Both branches share the same landings. They cross halfway up
+            // with four metres of clearance, then swap sides before merging.
+            let short = r(10) < 0.5
+            bypass = path
+            for j in 1..<length {
+                let u = Float(j)/span
+                let split = sin(2*Float.pi*u) * (1-exp(-min(u,1-u)*18))
+                let over = max(0,min(1,(min(u,1-u)-0.15)*3))
+                let height = 2*over*over*(3-2*over)
+                let wide = min(6.9,span*0.103)
+                let narrow = wide*0.68
+                let i = entry+j
+                path[i].p.x = sign*split*(short ? narrow : wide)
+                bypass[i].p.x = -sign*split*(short ? wide : narrow)
+                path[i].p.y += short ? -height : height
+                bypass[i].p.y += short ? height : -height
+            }
+            for i in (entry+1)..<exit {
+                path[i] = Self.facing(path,i)
+                bypass[i] = Self.facing(bypass,i)
+            }
+        }
+    }
+
+    private static func facing(_ points: [AscentPose], _ i: Int) -> AscentPose {
+        var tangent = points[i+1].p - points[i-1].p
+        tangent.y = 0
+        return AscentPose(p: points[i].p,forward: simd_normalize(tangent),up: points[i].up)
+    }
+}
+
+// The cache holds only the neighbourhood of the current address. A seek to
+// tomorrow costs as much as the initial launch, including a backwards seek.
+final class AscentRoute {
+    let seed: AscentSeed
+    private var cached = [Int: AscentSection]()
+    init(_ seed: UInt64) { self.seed = AscentSeed(value: seed) }
+
+    func window(_ step: Double) -> AscentWindow {
+        let id = seed.address(Int(floor(step)))
+        let range = (id-4)...(id+4)
+        if cached[id+4] == nil || cached[id-4] == nil {
+            cached = cached.filter { range.contains($0.key) }
+            for i in range where cached[i] == nil { cached[i] = AscentSection(seed,i) }
+        }
+        return AscentWindow(step,range.map { cached[$0]! })
+    }
+}
+
+struct AscentWindow {
+    struct Parcel {
+        let section: AscentSection
+        var origin: AscentVector
+    }
+    let parcels: [Parcel]
+    let frame: AscentPose
+    var current: AscentSection { parcels[parcels.count/2].section }
+
+    init(_ step: Double, _ sections: [AscentSection]) {
+        let mid = sections.count/2
+        let section = sections[mid]
+        let k = Int(floor(step))-section.start
+        let t = Float(step-Double(section.start+k))
+        let pose = section.path[k].toward(section.path[k+1],t)
+        frame = pose
+        var placed = sections.map { Parcel(section:$0,origin:-pose.p) }
+        for i in (0..<mid).reversed() { placed[i].origin = placed[i+1].origin - sections[i].displacement }
+        for i in (mid+1)..<sections.count { placed[i].origin = placed[i-1].origin + sections[i-1].displacement }
+        parcels = placed
+    }
+
+    func contact(_ index: Int) -> AscentPose {
+        let parcel = parcels.first { index >= $0.section.start && index < $0.section.end }!
+        var p = parcel.section.path[index-parcel.section.start]
+        p.p += parcel.origin
+        return p
+    }
+
+    func sample(_ step: Double) -> AscentPose {
+        let i = Int(floor(step))
+        return contact(i).toward(contact(i+1),Float(step-Double(i)))
+    }
+}

@@ -10,6 +10,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 swiftc src/Schedule.swift tests/ScheduleTests.swift -o "$tmp/schedule-tests"
 "$tmp/schedule-tests"
+swiftc src/AscentRoute.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
+"$tmp/ascent-route-tests"
 swiftc src/AscentMotion.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
 "$tmp/ascent-tests"
 ./build/slop --check-schedule show.example.json
