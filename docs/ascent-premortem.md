@@ -4,6 +4,8 @@ Imagine the run looks good for a minute, then the viewer loses the stairs, sees 
 
 ## Implementation
 
+**The same block keeps coming back.** Compare the lot positions on both sides of the street across seeds and laps, ignoring colors and addresses. The route test checks 72 layouts, the space between lots during a hang and the gradual change on each side. Rejoin the run at 55.5 seconds with seed 21 and compare the storefronts with a cold start.
+
 **The landing is inside a building.** A switchback can return under a tower from the next district. Reserve both branches and the turning bridge's full sweep before placing towers. Watch seed 0 around 205 seconds. The stairs should stay visible through the turn.
 
 **A limb or the camera passes through steel.** Put the wheel rims beyond the ends of the spiral. Anchor snapped reinforcing rods to the underside of each broken tread in its own gravity frame. Check seed 149 at 204.84 seconds and seed 4 at 206.5 seconds. The camera clearance test samples 7,200 positions across six seeds. It checks a 9 cm margin against box geometry. It can miss contact between samples. The runner follows authored arcs and joint targets, so changes to stride or tread spacing still need a check for boots clipping rails.

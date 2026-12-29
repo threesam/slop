@@ -81,13 +81,15 @@ struct AscentMotion {
         let inside = section.zone == zone ? Float(1) : 0
         let since = Float(step-Double(section.start))
         let until = Float(Double(section.end)-step)
-        if since < 18 {
+        let start = AscentStreet.Edge.halfWidth(seed,section.id)
+        let end = AscentStreet.Edge.halfWidth(seed,section.id+1)
+        if since < start {
             let previous: Float = AscentSection.zone(section.id-1) == zone ? 1 : 0
-            return previous + (inside-previous)*blend((since+18)/36)
+            return previous + (inside-previous)*blend(0.5+since/(2*start))
         }
-        if until < 18 {
+        if until < end {
             let next: Float = AscentSection.zone(section.id+1) == zone ? 1 : 0
-            return next + (inside-next)*blend((until+18)/36)
+            return next + (inside-next)*blend(0.5+until/(2*end))
         }
         return inside
     }
@@ -397,14 +399,16 @@ struct AscentWeather {
         wind = 0.78*(change(104)-0.5)+0.1*gust
         let shutdown = motion.seed.shutdown(s.id)
         let covered: Float
+        // Let the rain die under the approach trusses and return over
+        // several roof bays after the covered part of the plant.
         if s.zone == .interior {
             covered = 1
         } else if s.quiet {
-            let enter = s.id == shutdown.lowerBound ? ease(local/5) : 1
-            let leave = s.id == shutdown.upperBound-1 ? ease((Float(s.count)-local)/5) : 1
-            covered = enter*leave
-        } else if s.kind == .factory {
-            covered = envelope(Float(s.entry)-1,Float(s.exit)+1,4)
+            covered = s.id == shutdown.lowerBound ? ease(local/5) : 1
+        } else if AscentSection.zone(s.id+1) == .interior {
+            covered = ease((local-Float(s.count)+22)/22)
+        } else if AscentSection.zone(s.id-1) == .interior {
+            covered = 1-ease(local/24)
         } else {
             covered = 0
         }

@@ -13,7 +13,9 @@ extension Ascent.Flight {
             let x = tread.right, z = tread.forward
             let runway = eye && i >= s.count-18
             let width: Float = runway ? 3.36 : 2.62
-            box(p-up*0.085,V(width,0.17,0.74),20,1,x:x,z:z)
+            let key = s.start+i
+            let panel = motion.random(key,542) < s.street.orbit.blend(key)
+            box(p-up*0.085,V(width,0.17,0.74),panel ? 20:1,1,x:x,z:z)
             let edge = s.gap(i+1) || s.gap(i-1)
             if edge {
                 box(p+up*0.008,V(width,0.018,0.064),2,1.1,x:x,z:z)
@@ -21,7 +23,8 @@ extension Ascent.Flight {
             for side: Float in [-1,1] {
                 let rail = p+x*(side*(width*0.5-0.05))
                 box(rail-up*0.17,V(0.18,0.35,0.77),0,x:x,z:z)
-                box(rail+up*0.019,V(0.066,0.048,0.51),runway ? 2:21,edge ? 2.3:0.85,x:x,z:z)
+                let cyan = motion.random(key,side>0 ? 540:541) < s.street.orbit.blend(key,side)
+                box(rail+up*0.019,V(0.066,0.048,0.51),runway || !cyan ? 2:21,edge ? 2.3:0.85,x:x,z:z)
                 if i%4 == 0 && !runway {
                     bar(rail-up*0.1,p-up*1.1,0.11,6)
                 }
@@ -38,10 +41,12 @@ extension Ascent.Flight {
             }
         }
         // Solar wings and tumbling fragments give a scale to the jump.
-        for j in 0..<6 {
+        let clusters = 5+Int(motion.random(s.id,543)*4)
+        for j in 0..<clusters {
             let id = s.start+j
-            let side: Float = j%2 == 0 ? 1:-1
-            let p = parcel.origin+s.path[j*s.count/6].p
+            let side: Float = motion.random(id,544) < 0.5 ? 1:-1
+            let position = (Float(j)+motion.random(id,545)*0.75)/Float(clusters)
+            let p = parcel.origin+s.path[Int(position*Float(s.count))].p
             let bus = p+V(side*(9+motion.random(id,371)*13),motion.random(id,372)*21-11,0)
             if simd_length_squared(bus) > 86*86 { continue }
             let angle = Float((motion.time*0.081).truncatingRemainder(dividingBy:2*Double.pi))+motion.random(id,373)*6
@@ -51,7 +56,8 @@ extension Ascent.Flight {
                 bar(bus,bus+cross*3.38,0.082)
                 box(bus+cross*3.38,V(repeating:0.19),2)
                 for side: Float in [-1,1] {
-                    for cell in 0..<8 {
+                    let cells = 5+Int(4*motion.random(id,546))
+                    for cell in 0..<cells {
                         let anchor = bus+wing*(side*(1.72+Float(cell)*1.07))
                         box(anchor,V(1.035,3.54,0.14),22,1,x:wing,y:cross)
                         bar(anchor-cross*1.76,anchor+cross*1.76,0.056,20)
@@ -149,7 +155,7 @@ extension Ascent.Flight {
                 district(parcel)
             }
         }
-        if dive.altitude < 128 {
+        if dive.altitude < 150 {
             let origin = parcels.first { $0.section.id == dive.landing }!.origin
             for var parcel in parcels where parcel.section.id >= dive.landing {
                 parcel.origin += dive.arrival-origin

@@ -34,6 +34,12 @@ struct AscentMotionTests {
                 precondition(abs(run.pursuit-previous.pursuit) < 0.012)
                 if !section.encounter { precondition(run.pursuit == 0) }
                 let weather = AscentWeather(run)
+                if previous.road.current.id != section.id {
+                    let district = section.zone
+                    precondition(abs(previous.weight(district)-run.weight(district)) < 0.003)
+                    precondition(abs(AscentWeather(previous).rain-weather.rain) < 0.002)
+                    precondition(abs(previous.space-run.space) < 0.003)
+                }
                 rain = max(rain,weather.rain)
                 steam = max(steam,abs(weather.vent.w))
                 flash = max(flash,weather.flash)

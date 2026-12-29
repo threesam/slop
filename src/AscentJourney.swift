@@ -88,8 +88,9 @@ extension AscentMotion {
         switch s.zone {
         case .rooftops, .orbit:
             // The last rain must clear before the first long orbital bound.
-            let orbit = s.id-AscentSection.slot(s.id)+11
-            return fade(Float(step-Double(seed.start(orbit))+36)/40)
+            let edge = s.street.orbit
+            let span = 2*edge.width
+            return fade((Float(step-Double(edge.step))+span)/(span+4))
         case .eye: return 1
         default: return 0
         }
@@ -102,6 +103,6 @@ extension AscentMotion {
         let duration = Float(Self.seconds(at:seed.start(next),seed:seed)-Self.seconds(at:seed.start(next-2),seed:seed))
         let launchHeight = AscentDive.flight(elapsed:0,remaining:duration).height
         let climb = Float(step-Double(seed.start(next-4)))
-        return launchHeight*(0.16+0.84*fade((climb+18)/142))
+        return launchHeight*(0.11+0.89*fade((climb+41)/170))
     }
 }

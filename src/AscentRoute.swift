@@ -78,6 +78,7 @@ struct AscentSection {
         }
     }
     let zone: Zone
+    private(set) var street: AscentStreet
     enum Kind: CaseIterable {
         case trail, switchyard, shaft, switchback, fold, turntable, lift, factory, viaduct, orbital
     }
@@ -135,6 +136,7 @@ struct AscentSection {
 
     init(_ seed: AscentSeed, _ id: Int) {
         self.id = id
+        street = AscentStreet(seed,id)
         zone = Self.zone(id)
         start = seed.start(id)
         count = seed.start(id+1)-start
@@ -268,6 +270,7 @@ struct AscentSection {
             planCrossings(seed)
             if !reentry { planDrop(seed) }
             planHolds(seed)
+            if kind == .trail && Self.slot(id) > 0 { street.subdivide(path,start,seed) }
         }
         var xs = (path+bypass).map { $0.p.x }
         var zs = (path+bypass).map { $0.p.z }

@@ -3,7 +3,56 @@ import simd
 
 @main
 struct AscentRouteTests {
+    static func checkStreets() {
+        var layouts = Set<[Int]>()
+        var density = Set<Int>()
+        for value in 0..<24 {
+            let seed = AscentSeed(value:UInt64(value))
+            for lap in [0,1,100] {
+                let base = AscentSection.lap*lap
+                let street = AscentStreet(seed,base)
+                for edge in [street.homes,street.shops,street.city,street.works,street.orbit] {
+                    precondition(abs(edge.blend(edge.step,-1)-edge.blend(edge.step,1)) > 0.5)
+                    for side: Float in [-1,0,1] {
+                        var last: Float = 0
+                        for k in -52...52 {
+                            let next = edge.blend(edge.step+k,side)
+                            precondition(next >= last && next-last < 0.04)
+                            last = next
+                        }
+                        precondition(last == 1)
+                    }
+                }
+                // Exclude absolute addresses and all cosmetic draws. Even
+                // the coarse footprint must change on a new climb.
+                var layout = [Int]()
+                for id in (base+1)...(base+3) {
+                    let s = AscentSection(seed,id)
+                    precondition(s.street == AscentSection(seed,id).street)
+                    precondition(s.street.homes == street.homes && s.street.city == street.city)
+                    for side: Float in [-1,1] {
+                        let lots = s.street.lots.filter { $0.side == side }
+                        density.insert(lots.count)
+                        precondition(lots.count >= 3)
+                        layout.append(lots.count)
+                        var previous: AscentVector?
+                        for lot in lots {
+                            let p = s.path[lot.step].p
+                            if let previous { precondition(simd_length(p-previous) > 8) }
+                            previous = p
+                            layout.append(lot.step)
+                        }
+                    }
+                }
+                precondition(layouts.insert(layout).inserted)
+            }
+        }
+        precondition(density.count >= 4)
+        print("Ascent replay and gradual street transitions passed across \(layouts.count) layouts")
+    }
+
     static func main() {
+        checkStreets()
         let y = AscentVector(0,1,0), z = AscentVector(0,0,1)
         // A neighbouring district cannot place a building on this flight.
         let road = AscentRoute(21).window(15)

@@ -161,13 +161,15 @@ extension Ascent.Flight {
         if simd_length_squared(p) > 61*61 { return }
         let edge = p-z*(span*0.5)
         box(edge-y*0.027,V(width+0.009,0.054,0.045),6,0.91,x:x,y:y,z:z)
+        let orbit = motion.road.current.street.orbit
         for sign: Float in [-1,1] {
             let rail = p+x*(width*0.5-0.065)*sign
             box(rail-y*0.235,V(0.135,0.47,span+0.008),6,x:x,y:y,z:z)
             if i%3 == 0 {
                 let tip = rail+y*0.215
                 bar(rail-y*0.68,tip,0.098)
-                box(tip,V(0.102,0.079,0.107),chosen ? 2:6,0.89,x:x,y:y,z:z)
+                let cyan = i > orbit.step-50 && motion.random(i,sign>0 ? 540:541) < orbit.blend(i,sign)
+                box(tip,V(0.102,0.079,0.107),chosen ? (cyan ? 21:2):6,0.89,x:x,y:y,z:z)
             }
         }
     }
@@ -177,9 +179,7 @@ extension Ascent.Flight {
         let mid = (s.entry+s.exit)/2
         let p = parcel.origin+s.path[mid].p
         let key = s.id
-        // A shutdown also uses the quiet factory stair pattern outdoors.
-        // Only the interior parcels own roofs and walls.
-        if s.zone == .interior { factory(parcel) }
+        if (6...9).contains(AscentSection.slot(s.id)) { factory(parcel) }
         if simd_length_squared(p) < 109*109 {
             machinery(parcel)
             if s.encounter {
@@ -230,7 +230,9 @@ extension Ascent.Flight {
                 let index = key*31+2*j+side
                 let near = 10+10*motion.random(index,11)
                 let x = side == 0 ? low-near : high+near
-                let roof = V(parcel.origin.x+x,base.y+motion.random(index,12)*29-6,base.z)
+                let address = s.start+Int(fraction*Float(s.count))
+                let fall = s.street.orbit.blend(address,side == 0 ? -1:1)*44
+                let roof = V(parcel.origin.x+x,base.y+motion.random(index,12)*29-6-fall,base.z)
                 guard simd_length_squared(V(roof.x,0,roof.z)) < 82*82 else { continue }
                 if s.kind == .viaduct && s.encounter {
                     // Leave a clear avenue for the walking foundry.
