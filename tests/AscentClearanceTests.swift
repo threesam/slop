@@ -128,7 +128,7 @@ struct AscentClearanceTests {
 
         // A curved verge, an inside house and a lower factory truss used
         // to intrude on different parts of the turn, including the chase.
-        for (seed,id) in [(UInt64(73),0),(73,2),(0,7),(149,1),(73,10)] {
+        for (seed,id) in [(UInt64(73),0),(73,2),(4,7),(42,1),(73,10)] {
             let route = AscentRoute(seed)
             let s = AscentSection(route.seed,id)
             let c = s.corner!
@@ -162,6 +162,23 @@ struct AscentClearanceTests {
             }
         }
         print("Ascent shelf and downhill cameras clear at 60 Hz")
+
+        for (seed,id) in [(UInt64(17543),1),(17543,7),(21,1),(73,7),(0,7),(149,1)] {
+            let route = AscentRoute(seed)
+            let s = AscentSection(route.seed,id)
+            let run = s.pursuitRun!
+            let a = AscentMotion.seconds(at:s.start+run.lowerBound,seed:route.seed)
+            let b = AscentMotion.seconds(at:s.start+run.upperBound,seed:route.seed)
+            for tick in Int(60*a)...Int(60*b) {
+                for pov in [true,false] {
+                    let scene = Ascent.Flight(Double(tick)/60,route,firstPerson:pov)
+                    let eye = xyz(scene.camera(1.6).eye)
+                    precondition(!scene.blocks.contains { obstructs(eye,$0) },
+                                 "pursuit camera at \(tick), seed \(seed), pov \(pov)")
+                }
+            }
+        }
+        print("Ascent over-the-shoulder look and chase orbit clear in both views")
 
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.

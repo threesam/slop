@@ -190,6 +190,8 @@ struct AscentMotion {
         return blend((relative+18)/9)*blend((16-relative)/8)
     }
 
+    var hunt: AscentHunt? { AscentHunt(self) }
+
     // Both cameras share this jump arc. Push off after the last foot plant,
     // then compress on the landing before resuming a normal stride.
     var side: Float { crossing?.side ?? 0 }
@@ -336,6 +338,7 @@ struct AscentMotion {
 
     var gaze: Gaze {
         let view = runningGaze
+        if let hunt, hunt.look > 0 { return hunt.glance(view) }
         if let traverse { return traverse.gaze(view) }
         return dive?.gaze(view) ?? transfer?.gaze(view) ?? roll?.camera(view) ?? view
     }

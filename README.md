@@ -139,6 +139,8 @@ Where the route has room to turn, the runner can take three steps along a wall a
 
 The pace changes with the footing. On a chute the runner sits back, skims downhill on their heels and brakes into the next stairs. At an exposed shaft the runner turns sideways, feels along the wall and pauses to look down. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) uses the distance travelled to place each shoe, so both feet can stop without pausing the world clock.
 
+On clear stretches the runner can glance back at a pack of flying machines. The split amber lens under the ledge belongs to the same patrol. [AscentHunt.swift](src/AscentHunt.swift) times the glance and the breakaway from the available straightaway. [AscentWatchers.swift](src/AscentWatchers.swift) builds each machine in the scene.
+
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch to the chase view. **Space** pauses and **Esc** quits.
 
 ```sh
@@ -156,6 +158,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 17543 | 7.84–11.13 | A run up the right wall and a left swing around a timber ledge |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
 | 17543 | 14.29–17.35 | A downhill slide through the trees |
+| 17543 | 26.45–30.38 | A look over the shoulder as the pack closes in |
 | 21 | 28.50–35.34 | A cat leap and pull-up leading into a bar swing |
 | 21 | 43 | Hillside houses and utility poles |
 | 17543 | 46.57–49.42 | A run along the left wall and a right swing toward the houses |

@@ -141,7 +141,16 @@ struct AscentMotionTests {
                 let depth = simd_dot(target,framed.forward)
                 let vertical = simd_cross(framed.forward,framed.right)
                 let slope = simd_dot(target,vertical) / depth
-                if let move = run.traverse {
+                if let hunt = run.hunt, hunt.look > 0 {
+                    precondition(run.roll == nil && run.transfer == nil && run.air == 0)
+                    if hunt.look == 1 {
+                        let lead = hunt.flight(0).center-view.eye
+                        precondition(view.forward.z < -0.86)
+                        if hunt.elapsed < hunt.duration*0.5 {
+                            precondition(simd_dot(view.forward,simd_normalize(lead)) > 0.82)
+                        }
+                    }
+                } else if let move = run.traverse {
                     precondition(run.roll == nil && run.transfer == nil && run.air == 0)
                     if move.glance > 0.98 {
                         precondition(view.forward.y < -0.94 && view.forward.x*move.side > 0.19)
@@ -243,8 +252,28 @@ struct AscentMotionTests {
         precondition(visited.count == AscentSection.Kind.allCases.count)
         checkLink()
         checkCorners()
+        checkPursuit()
         checkFlights()
         print("Ascent stride, boot contacts, knees, jumps, gravity, framing and long seeks passed")
+    }
+
+    static func checkPursuit() {
+        let route = AscentRoute(17543)
+        for id in [1,7] {
+            let section = AscentSection(route.seed,id)
+            let run = section.pursuitRun!
+            let start = section.start+run.lowerBound
+            let passing = AscentMotion(AscentMotion.seconds(at:start+10,seed:route.seed),route)
+            let h = passing.hunt!
+            precondition(h.count >= 2 && h.look == 1)
+            let lead = h.flight(0).center
+            precondition(lead.z < -2.5 && lead.y > 0 && lead.x*h.side > 0)
+            let leave = AscentMotion(AscentMotion.seconds(at:start+run.count-2,seed:route.seed),route)
+            precondition(leave.hunt!.flight(0).center.y < -3 && leave.hunt!.flight(1).center.y > 1)
+            let next = AscentMotion(AscentMotion.seconds(at:start+run.count,seed:route.seed),route)
+            precondition(next.gaze.forward.z > 0.85)
+        }
+        print("Ascent looks back at the pack, loses the lead machine and faces the landing")
     }
 
     static func checkLink() {
