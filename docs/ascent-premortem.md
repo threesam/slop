@@ -18,7 +18,7 @@ Imagine the run looks good for a minute, then the viewer loses the stairs, sees 
 
 ## Cinematics
 
-**The jump feels like a cut.** Watch seed 21 from 243 to 260 seconds in first person. The iris should open ahead, pass overhead and recede during the backward glance. After the dive, the trail visible between the pines at 291 seconds should stay in place through the landing. Check the body pitch and the flare in chase view.
+**The jump feels like a cut.** Watch seed 21 from 243 to 260 seconds in first person. The iris should open ahead and pass overhead. Earth stays in front as the runner pitches headfirst into the dive. Check the boots pass above the hood in chase view. After the dive, the trail visible between the pines at 291 seconds should stay in place through the landing. Check the body pitch and the flare in chase view.
 
 **A roll looks like a camera spin.** Watch seed 42 from 2.85 to 4.21 seconds and seed 21 from 9.33 to 10.59 in both views. Check that the glove stays put as the body goes past it. The shoulder should touch down before the back and the hood should clear the deck. In first person the steel passes overhead and the next flight comes back into view as the runner stands. The clearance test samples these rolls at 60 Hz. If you change the rounded mesh in `solidVertex`, keep its latitude rings in sync with `lowestRing` in the chase pose.
 

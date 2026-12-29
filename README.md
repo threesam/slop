@@ -125,9 +125,9 @@ PIXEL_SEED=21 ./build/slop --worlds --frame switch.png 561 11 1600x900
 
 Start on mossy steps under pines. Follow the hillside past houses, a strip mall and apartment blocks into the pipe yards, then run through two factory halls and out onto the rooftops. The city still has moving freight lifts, switchbacks, flooded viaducts, forks and the occasional upside-down flight. The route and the weather change with each climb.
 
-Above the last roof, the rain clears and the runner takes long, low-gravity bounds over the curve of Earth. The Eye is a station at the end of the orbital stairs. Its iris opens around the runway. Leap from the far edge, look back at the receding ring, then dive through the glow of re-entry and two layers of cloud. The runner flares over the trees, lands in a clearing and rolls straight into the next climb.
+Above the last roof, the rain clears and the runner takes long, low-gravity bounds over the curve of Earth. The Eye is a station at the end of the orbital stairs. Its iris opens around the runway. Dive headfirst from the far edge, bring the hands together over the curve of Earth, then open out to ride the glow of re-entry through two layers of cloud. The runner flares over the trees, lands in a clearing and rolls straight into the next climb.
 
-Each circuit takes about five minutes. The districts stay in order while the terrain, obstacles and weather change. [AscentJourney.swift](src/AscentJourney.swift) compresses the distance back to Earth to fit the run. It uses an upward launch, acceleration to a steady dive and a five-second landing flare. [AscentOrbit.swift](src/AscentOrbit.swift) positions the station and the next forest relative to the same flight.
+Each circuit takes about five minutes. The districts stay in order while the terrain, obstacles and weather change. [AscentJourney.swift](src/AscentJourney.swift) compresses the distance back to Earth to fit the run. It uses a short push off the lip, acceleration to a steady dive and a five-second landing flare. [AscentOrbit.swift](src/AscentOrbit.swift) positions the station and the next forest relative to the same flight.
 
 Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. The runner plants a hand, rolls over one shoulder and comes up running. The first-person camera follows the full turn. Use `--ascent-chase` to keep the camera upright during the roll.
 
@@ -159,7 +159,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 21 | 243 | The Eye ahead of the runway |
 | 21 | 249 | Running through the open iris |
 | 21 | 254.18 | Takeoff from the lip |
-| 21 | 258 | Looking back at the station in first person |
+| 21 | 258 | Headfirst above the planet, arms extended |
 | 21 | 268 | Re-entry over the clouds |
 | 21 | 291 | Flaring into the next clearing |
 | 21 | 292.07–293.3 | Touchdown and a shoulder roll under the pines |

@@ -82,9 +82,9 @@ extension Ascent {
             var position = eye
             var target = look
             if let dive = motion.dive {
-                let pitch = 0.15+1.08*min(1,dive.elapsed/12)
+                let pitch = 0.24+0.99*(1-dive.entry)+0.30*dive.entry*dive.tip
                 let center = V(0,0.86,0)
-                let trail = center + V(0.52*sin(dive.elapsed*0.53),sin(pitch)*4.65,-cos(pitch)*4.65)
+                let trail = center + V(0.52*sin(dive.elapsed*0.53)+1.45*dive.entry,sin(pitch)*4.65,-cos(pitch)*4.65)
                 position += (trail-position)*dive.spread
                 target += (center-target)*dive.spread
             }
@@ -227,8 +227,9 @@ extension Ascent {
                     let normal = simd_cross(gaze.forward,gaze.right)
                     let arc = 0.055*sin(dive.elapsed*2.7+side*1.8)+side*dive.bank*0.12
                     let joint = gaze.eye+lateral*Float(0.21)-normal*Float(0.22)-gaze.forward*Float(0.13)
-                    let bent = joint+lateral*Float(0.235)-normal*Float(0.067)+gaze.forward*Float(0.245)
-                    let palm = bent-lateral*Float(0.035)+normal*(0.12+arc)+gaze.forward*Float(0.27)
+                    let point = dive.entry
+                    let bent = joint+lateral*(0.235-0.216*point)-normal*(0.067-0.096*point)+gaze.forward*(0.245+0.079*point)
+                    let palm = bent-lateral*(0.035+0.114*point)+normal*(0.11+arc*(1-0.83*point))+gaze.forward*0.25
                     shoulder += (joint-shoulder)*extent
                     elbow += (bent-elbow)*extent
                     wrist += (palm-wrist)*extent
@@ -274,7 +275,7 @@ extension Ascent {
             let duck = motion.action(.duck), skid = motion.action(.slide)
             let lean = duck+motion.action(.ledge)+motion.plant
             let height = 0.48-0.09*jump-0.24*lean-0.17*skid
-            let spine = Vector(0.045*twist,height,0.28+jump*0.12+0.19*lean-0.61*skid)
+            let spine = Vector(0.045*twist,height,(0.28+jump*0.12+0.19*lean-0.61*skid)*(1-spread)+0.046*spread)
             let back = curl(spine,V(0,0.38,0.33))
             let neck = pelvis+back
             let hip = motion.hip*(V(1,1,1-spread))
@@ -287,8 +288,9 @@ extension Ascent {
                 if let dive = motion.dive {
                     let wave = sin(dive.elapsed*1.43+sign)
                     root += (pelvis+hip*sign-root)*spread
-                    knee += (pelvis+V(sign*0.25,-0.425,0.06)-knee)*spread
-                    foot += (pelvis+V(sign*0.34,-0.75,-0.24+wave*0.053)-foot)*spread
+                    let wide = 1-dive.entry
+                    knee += (pelvis+V(sign*(0.11+0.14*wide),-0.425,0.06)-knee)*spread
+                    foot += (pelvis+V(sign*(0.096+0.24*wide),-0.87+0.12*wide,-0.24*wide+wave*0.053)-foot)*spread
                     pitch += (1.41-pitch)*spread
                 }
                 cloth(root,knee,0.113,0.079,3,1.4)
@@ -314,8 +316,9 @@ extension Ascent {
                 }
                 traverse(sign,arm,&elbow,&hand)
                 if let dive = motion.dive {
-                    let bend = arm+V(sign*0.29,0.12,0.10)
-                    let palm = bend+V(sign*0.065,0.26,0.1*sin(dive.elapsed*2+sign))
+                    let point = dive.entry
+                    let bend = arm+V(sign*(0.29-0.245*point),0.12+0.20*point,0.10)
+                    let palm = bend+V(sign*(0.065-0.192*point),0.26,0.08*sin(dive.elapsed*2+sign)*(1-point))
                     elbow += (bend-elbow)*spread
                     hand += (palm-hand)*spread
                 }

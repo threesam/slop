@@ -194,8 +194,13 @@ struct AscentMotionTests {
                 precondition(before.road.current.zone == .eye && before.dive == nil)
                 precondition(simd_length(after.dive!.departure) < 0.02)
                 precondition(abs(before.orbitalAltitude-after.orbitalAltitude) < 0.02)
-                let turn = AscentMotion(launch+4.5,route)
-                precondition(turn.gaze.forward.z < -0.91 && turn.dive!.speed > 0)
+                let entry = AscentMotion(launch+3,route)
+                precondition(entry.gaze.forward.y < -0.95 && entry.dive!.speed > 0)
+                precondition(entry.dive!.bodyPitch > 2.5 && entry.dive!.entry == 1 && entry.space == 1)
+                for tick in 1...144 {
+                    let view = AscentMotion(launch+Double(tick)/12,route)
+                    precondition(view.gaze.forward.z > 0 && view.gaze.forward.y < 0)
+                }
                 let last = AscentMotion(touchdown-0.001,route)
                 let land = AscentMotion(touchdown+0.001,route)
                 precondition(simd_length(last.dive!.arrival) < 0.02)

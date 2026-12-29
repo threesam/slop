@@ -121,7 +121,7 @@ extension Ascent.Flight {
 
     func glideRunner(_ dive: AscentDive) {
         let pivot = V(0,0.88,0)
-        let pitch = simd_quatf(angle:dive.spread*1.24,axis:east)
+        let pitch = simd_quatf(angle:dive.bodyPitch,axis:east)
         let bank = simd_quatf(angle:dive.bank,axis:north)
         let turn = bank*pitch
         func axis(_ r: Ascent.Row) -> Ascent.Row {

@@ -18,7 +18,7 @@ struct AscentDive {
     // Integrate backwards from the clearing so the planet and the actual
     // ground agree for every seeded duration, including the launch frame.
     static func flight(elapsed t: Float, remaining r: Float) -> (height: Float, speed: Float, lift: Float) {
-        let cruise: Float = 52, kick: Float = 9, landingSpeed: Float = 4
+        let cruise: Float = 52, kick: Float = 3, landingSpeed: Float = 4
         let launchTime: Float = 13, flareTime: Float = 5
         let accel = (cruise+kick)/launchTime
         let brake = (cruise-landingSpeed)/flareTime
@@ -47,20 +47,24 @@ struct AscentDive {
         arrival = V(0,-altitude,r*(3.72+min(r,4)*1.78))
     }
 
-    var spread: Float { fade(elapsed/1.56)*fade(remaining/1.78) }
+    var spread: Float { fade(elapsed/1.18)*fade(remaining/1.78) }
+    // Push straight out, tip head first and only then spread to brake.
+    // The silhouette, gloves and camera share the same entry and flare.
+    var entry: Float { 1-fade((elapsed-5.6)/6.3) }
+    var tip: Float { fade((elapsed-0.20)/2.72) }
+    var bodyPitch: Float { spread*(1.12+1.51*tip*entry) }
     var heat: Float { fade((elapsed-8)/6)*fade((remaining-12)/7) }
     var bank: Float {
-        let turn = 0.44*fade((elapsed-0.4)/2.4)*fade((9-elapsed)/2.3)
-        return (turn+0.18*sin(elapsed*0.82+phase)+heat*0.065*sin(elapsed*3.1))*spread
+        let turn = sin(phase)*0.31*tip*entry
+        return (turn+0.17*sin(elapsed*0.68+phase)+heat*0.047*sin(elapsed*3.1))*spread
     }
 
     func gaze(_ base: AscentMotion.Gaze) -> AscentMotion.Gaze {
-        // Turn to catch the departing eye at the apex, then face the
-        // oncoming cloud deck. Ease level before the first forest tread.
-        let lookBack = fade((elapsed-0.6)/3.5)+fade((elapsed-5.4)/3.9)
-        let yaw = Float.pi*lookBack + spread*0.147*sin(elapsed*0.72+phase)
-        let pitch = 0.36-0.56*fade((elapsed-1.25)/2.68)-1.06*fade((elapsed-5.4)/7.2)
-        let angle = pitch+0.09*sin(elapsed*0.83)*spread
+        // Follow the horizon down over the lip, sight a point on the
+        // planet and keep it in front of us through the whole dive.
+        let yaw = spread*0.21*sin(elapsed*0.53+phase)
+        let pitch = -0.24-tip*(0.99+0.14*entry)
+        let angle = pitch+0.058*sin(elapsed*0.83)*spread
         let horizontal = AscentSection.heading(yaw)
         let forward = horizontal*cos(angle)+V(0,sin(angle),0)
         let right = V(cos(yaw),0,-sin(yaw))
