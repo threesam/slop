@@ -3,6 +3,29 @@ import simd
 
 @main
 struct AscentRouteTests {
+    static func checkProfiles() {
+        let y = AscentVector(0,1,0), z = AscentVector(0,0,1)
+        let stairs = (0...36).map { i in
+            AscentPose(p:AscentVector(0,Float(i)*0.2,Float(i)*0.755),forward:z,up:y)
+        }
+        for shelf in [true,false] {
+            let passage = AscentPassage(start:4,end:30,shelf:shelf,side:1,grade:0.42,speed:shelf ? 0.1:0.58)
+            var path = stairs
+            passage.shape(&path)
+            let stride = passage.steps.map { path[$0+1].p-path[$0].p }
+            precondition(stride.allSatisfy { $0.z > 0 && $0.y <= 0 })
+            precondition(path[4].p == stairs[4].p)
+            precondition(simd_distance(path[36].p-path[30].p,stairs[36].p-stairs[30].p) < 0.0001)
+            if shelf {
+                precondition(path[30].p.y == path[4].p.y)
+                precondition(stride[12].z < 0.01 && stride[6].z < stride[1].z)
+            } else {
+                precondition(path[30].p.y < path[4].p.y-6)
+                precondition(stride[16].z > stride[2].z && stride[24].z < stride[16].z)
+            }
+        }
+    }
+
     static func checkStreets() {
         var layouts = Set<[Int]>()
         var density = Set<Int>()
@@ -52,6 +75,7 @@ struct AscentRouteTests {
     }
 
     static func main() {
+        checkProfiles()
         checkStreets()
         let y = AscentVector(0,1,0), z = AscentVector(0,0,1)
         // A neighbouring district cannot place a building on this flight.

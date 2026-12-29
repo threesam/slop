@@ -10,7 +10,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 swiftc src/Schedule.swift tests/ScheduleTests.swift -o "$tmp/schedule-tests"
 "$tmp/schedule-tests"
-swiftc src/AscentRoute.swift src/AscentCorner.swift src/AscentScenery.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
+swiftc src/AscentRoute.swift src/AscentCorner.swift src/AscentScenery.swift src/AscentPassage.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
 "$tmp/ascent-route-tests"
 swiftc src/AscentRoute.swift src/AscentCorner.swift src/AscentScenery.swift src/AscentMotion.swift src/AscentJourney.swift src/AscentTransfer.swift src/AscentCornerMotion.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
 "$tmp/ascent-tests"
