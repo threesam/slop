@@ -23,25 +23,8 @@ extension Ascent.Flight {
                 if !s.gap(k) { trailStep(index,p,s.path[k],s) }
                 continue
             }
-            let fork = !s.bypass.isEmpty && k > s.entry && k < s.exit
-            let joined = fork && abs(s.path[k].p.x-s.bypass[k].p.x) < 2.55 && abs(s.path[k].p.y-s.bypass[k].p.y) < 1
-            if s.gap(k) {
-                if fork { slab(s.bypass,k,index,parcel.origin,2.68,false) }
-                continue
-            }
-            if joined {
-                let center = (s.path[k].p+s.bypass[k].p)*0.5
-                let width = abs(s.path[k].p.x-s.bypass[k].p.x)+2.68
-                tread(index,parcel.origin+center,AscentPose(p:center,forward:north,up:up),width,0.79,true)
-            } else {
-                let width = fork ? 2.68 : s.width+0.23*Float(sin(Double(index)*0.134))
-                if s.kind == .turntable && (s.entry-1...s.exit).contains(k) {
-                    tread(index,p,s.path[k],width,0.758,true)
-                } else {
-                    slab(s.path,k,index,parcel.origin,width,true)
-                }
-                if fork { slab(s.bypass,k,index,parcel.origin,width,false) }
-            }
+            if s.gap(k) { continue }
+            slab(s.path,k,index,parcel.origin,s.width+0.23*Float(sin(Double(index)*0.134)),true)
             if s.kind == .viaduct && k%11 == 3 {
                 for side: Float in [-1,1] {
                     let a = p+s.path[k].right*side*(s.width*0.5-0.16)
@@ -197,11 +180,7 @@ extension Ascent.Flight {
         let key = s.id
         if (6...9).contains(AscentSection.slot(s.id)) { factory(parcel) }
         if simd_length_squared(p) < 109*109 {
-            machinery(parcel)
-            if s.encounter {
-                if s.kind == .switchyard { courier(parcel) }
-                if s.kind == .factory { evacuation(parcel) }
-            }
+            if s.encounter && s.kind == .factory { evacuation(parcel) }
             if !s.quiet && (s.kind == .factory || s.kind == .viaduct) {
                 let tap = s.path[s.entry+7]
                 let p = parcel.origin+tap.p+tap.right*(s.sign*2.13)
@@ -222,21 +201,10 @@ extension Ascent.Flight {
             if s.kind == .viaduct {
                 if s.encounter { foundry(parcel) } else { gantry(key,p) }
             }
-            if s.kind == .switchyard {
-                for j in [1,3] {
-                    let k = s.entry+s.length*j/4
-                    let roof = parcel.origin+V(0,s.path[k].p.y+7,s.path[k].p.z)
-                    if motion.road.clearLot(roof,width:2.72,depth:5.5,owner:key) {
-                        tower(key+j,roof,2.72,5.5)
-                    }
-                }
-                collar(key,parcel.origin+s.path[s.entry-6].p,s.rise/0.674)
-            }
             if !s.quiet && s.kind != .factory && motion.random(key,53) < 0.43 { flock(key,s.start+mid) }
         }
         if s.zone == .interior || s.zone == .outskirts { return }
-        // Place the skyline outside the swept bounds, including the return
-        // lanes of the switchbacks and the unselected side of a fork.
+        // Place the skyline outside the swept bounds.
         let low = s.bounds.lowerBound, high = s.bounds.upperBound
         let runs = max(2,Int(s.displacement.z/10))
         for j in 0..<runs {

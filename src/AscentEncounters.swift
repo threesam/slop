@@ -2,8 +2,7 @@ import Foundation
 import simd
 
 extension Ascent.Flight {
-    // Footfalls are sampled on the other branch or the escape deck, never
-    // on an imaginary flat plane next to the player.
+    // Footfalls are sampled on the escape deck, never on an imaginary flat plane next to the player.
     private func worker(_ step: Float, _ scale: Float, _ uniform: Float, _ sample: (Int) -> V) {
         let index = Int(floor(step))
         let a = sample(index), b = sample(index+1)
@@ -39,25 +38,6 @@ extension Ascent.Flight {
             let wrist = elbow+(forward*0.23+up*(0.09+0.25*swing))*scale
             cloth(shoulder,elbow,0.084*scale,0.063*scale,uniform)
             cloth(elbow,wrist,0.064*scale,0.046*scale,3)
-        }
-    }
-
-    func courier(_ parcel: Parcel) {
-        let s = parcel.section
-        let stride = Float(motion.step-Double(s.start+s.entry))+12
-        for k in [s.entry,s.exit] {
-            let side = east*(k == s.entry ? -s.sign:s.sign)
-            let p = parcel.origin+s.path[k].p
-            box(p+side*5-up*0.16,V(10,0.32,1.74),7)
-            box(p+side*9+up*2.04,V(4.5,5.1,4.35),7)
-            box(p+side*6.72+up*1.29,V(0.12,2.58,1.91),0)
-            box(p+side*6.64+up*2.68,V(0.12,0.13,2.05),8)
-        }
-        if stride < -11 || stride > Float(s.length+11) { return }
-        worker(stride,1.02,4) { i in
-            let k = max(0,min(s.length,i))
-            let point = parcel.origin+s.bypass[s.entry+k].p
-            return point+east*(s.sign*Float(i-k)*0.68)
         }
     }
 

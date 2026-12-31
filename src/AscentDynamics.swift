@@ -36,7 +36,7 @@ struct AscentRun {
         let nearest = section.runnerFoot(index) == side ? index:index+1
         guard section.runnerFoot(nearest) == side else { return weight }
         let age = abs(Float(step-Double(nearest)))
-        return 1-(1-weight)*AscentCurve.ease((age-0.41)/0.38)
+        return 1-(1-weight)*AscentCurve.ease((age-0.45)/0.38)
     }
 
     // Sweep the toe over the leading edge before it reaches the riser.
@@ -98,7 +98,7 @@ struct AscentRun {
         let s = road.current
         guard s.kind != .orbital, road.frame.up.y > 0.999 else { return nil }
         let local = Float(step-Double(s.start))
-        // A grip, slide, inversion or roll takes over at its own contacts.
+        // A grip, slide or roll takes over at its own contacts.
         // Blend on the approach, while there is still solid ground.
         let ease = AscentCurve.ease
         var mix = ease(min(local,Float(s.count)-local)/2.4)
@@ -110,7 +110,6 @@ struct AscentRun {
         if let p = s.passage {
             mix *= ease(max(Float(p.start)-local,local-Float(p.end))/2)
         }
-        if s.kind == .fold { mix *= ease(max(Float(s.entry)-local,local-Float(s.exit))/3) }
         for c in s.crossings {
             mix *= ease((abs(local-Float(c.center))-Float(c.span))/2.1)
         }
@@ -144,21 +143,7 @@ struct AscentRun {
             let height = min(0.888,landing,takeoff)
             let shoe = V(sign*0.115,0.092,-0.002)
             let center = V(sign*0.019,height,0.046)
-            var intercept = pad.p+pad.world(center)
-            // A planted sole rides the moving deck. In flight aim for
-            // the height at the next contact, independent of the lift's
-            // position in the frame being rendered.
-            if s.kind == .lift && (s.entry..<s.exit).contains(index-s.start) {
-                let origin = s.liftTravel(at:Double(index))
-                // When the lift accelerates, the line to the next
-                // foothold can rise faster than the deck under this toe.
-                func excess(_ target: Int, _ duration: Float) -> Float {
-                    let u = half/duration
-                    let linear = origin+(s.liftTravel(at:Double(target))-origin)*u
-                    return linear-s.liftTravel(at:Double(index)+Double(target-index)*Double(u))
-                }
-                intercept.y += origin-s.travel-max(0,excess(before,prior),excess(after,dt))
-            }
+            let intercept = pad.p+pad.world(center)
             return Plant(index:index,foot:side,time:time,shoe:pad.p+pad.world(shoe),
                          center:intercept,half:half,push:0.54)
         }

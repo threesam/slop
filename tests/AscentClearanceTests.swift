@@ -199,7 +199,7 @@ struct AscentClearanceTests {
         precondition(grips == [.swing,.mantle,.climb] && stagger > 15)
         print("Ascent staggered grips, fixed palms and camera clearance passed in both views")
 
-        for (seed,id) in [(UInt64(17543),0),(17543,3),(17543,10),(21,3),(21,5)] {
+        for (seed,id) in [(UInt64(17543),5),(17543,10),(21,5),(21,10),(42,10)] {
             let route = AscentRoute(seed)
             let s = AscentSection(route.seed,id)
             let run = s.passage!
@@ -233,8 +233,8 @@ struct AscentClearanceTests {
         }
         print("Ascent open runs clear in both views")
 
-        // The open bore must clear the last turn, including an inverted
-        // return or a downhill slide before entering the lock.
+        // The open bore must clear the last rooftop flight, including a
+        // downhill slide just before the lock.
         for seed: UInt64 in [4,21,73,149,17543] {
             let route = AscentRoute(seed)
             let gate = route.seed.start(11)
@@ -253,7 +253,7 @@ struct AscentClearanceTests {
         // Check every displayed frame of a left wall dismount and a right
         // leap. These decks are upright, with y = 0 at the runner's feet.
         var shoulders = Set<Float>(), contacts = 0
-        for (seed,ticks) in [(UInt64(42),166...255),(21,555...641)] {
+        for (seed,ticks) in [(UInt64(17543),1500...1590),(42,3188...3280)] {
             let route = AscentRoute(seed)
             for tick in ticks {
                 let t = Double(tick)/60

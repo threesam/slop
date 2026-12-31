@@ -75,24 +75,24 @@ if cmp -s "$tmp/first" "$tmp/next" ||
   echo "Ascent motion, viewpoint or scene selection failed" >&2
   exit 1
 fi
-# A live worker joining during an inversion must draw the very same frame
+# A live worker joining on the last rooftop must draw the very same frame
 # as a cold seek, even after visiting another neighbourhood first.
-printf '0 0\n12390 0\n' | PIXEL_SEED=4 ./build/slop --ascent --driven --raw 320 180 60 0 0 now > "$tmp/inversion"
-tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
+printf '0 0\n12390 0\n' | PIXEL_SEED=4 ./build/slop --ascent --driven --raw 320 180 60 0 0 now > "$tmp/rooftop"
+tail -c $((320 * 180 * 4)) "$tmp/rooftop" > "$tmp/joined"
 PIXEL_SEED=4 ./build/slop --ascent --raw 320 180 60 1 206.5 12 > "$tmp/cold"
 cmp "$tmp/cold" "$tmp/joined"
-# Rejoin during a roll, a landing, a swing, a mixed street, re-entry and the next landing.
+# Rejoin during a wall run, a swing, a roll, a mixed street, re-entry and the next landing.
 for view in --ascent --ascent-pov; do
-  printf '0 0\n600 0\n798 0\n2040 0\n3330 0\n16080 0\n17550 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/lap"
+  printf '0 0\n870 0\n2040 0\n3234 0\n3330 0\n16080 0\n17550 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/lap"
   # Driven frames include a line with their absolute index before the pixels.
   while read -r index seconds; do
     printf 'frame %s\n' "$index"
     PIXEL_SEED=21 ./build/slop "$view" --raw 320 180 60 1 "$seconds" 12
   done > "$tmp/cold" <<'FRAMES'
 0 0
-600 10
-798 13.3
+870 14.5
 2040 34
+3234 53.9
 3330 55.5
 16080 268
 17550 292.5

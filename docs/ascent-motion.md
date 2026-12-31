@@ -6,12 +6,12 @@ Use seed `17543` and the default third-person camera. The times below are second
 
 | Seconds | What should be visible | Useful reference |
 | --- | --- | --- |
-| 26.45–30.38 | On a clear flight, the trailing heel folds up and both boots briefly clear the stairs. The opposite arm comes forward. Look for a shorter final step before the swing. | [Animation Mentor’s run cycle tutorial](https://www.animationmentor.com/blog/animating-dynamic-run-cycles/) explains how the airborne phase distinguishes a run from a walk. |
-| 4.25–6.59 | The camera swings alongside the wall. One arm bears weight while the other reaches. The whole figure should remain visible as the boots push up. | [David Rosen’s procedural animation talk](https://www.youtube.com/watch?v=LNidsMesxSE) shows how to build fluid movement from a few key poses. |
+| 27.03–31.68 | On a clear flight, the trailing heel folds up and both boots briefly clear the stairs. The opposite arm comes forward. Look for a shorter final step before the swing. | [Animation Mentor’s run cycle tutorial](https://www.animationmentor.com/blog/animating-dynamic-run-cycles/) explains how the airborne phase distinguishes a run from a walk. |
+| 4.05–6.39 | The camera swings alongside the wall. One arm bears weight while the other reaches. The whole figure should remain visible as the boots push up. | [David Rosen’s procedural animation talk](https://www.youtube.com/watch?v=LNidsMesxSE) shows how to build fluid movement from a few key poses. |
 
 ## How Ascent uses the route
 
-[AscentStride.swift](../src/AscentStride.swift) looks ahead to the next safe foothold. Two long steps cover four treads, so the same foot still leads into a turn or jump. [AscentMotion.swift](../src/AscentMotion.swift) uses those contacts to position the hips, knees and boots. The poses are calculated from the route and time, with no recorded animation library. [AscentProfile.swift](../src/AscentProfile.swift) tracks the wall from the side on selected climbs.
+[AscentStride.swift](../src/AscentStride.swift) looks ahead to the next safe foothold. Two long steps cover four treads, so the same foot still leads into a jump. [AscentMotion.swift](../src/AscentMotion.swift) uses those contacts to position the hips, knees and boots. The poses are calculated from the route and time, with no recorded animation library. [AscentProfile.swift](../src/AscentProfile.swift) tracks the wall from the side on selected climbs.
 
 ### Sprint form
 
@@ -32,7 +32,7 @@ For seed `17543`, follow the left shoe on tread 135. These are side-view measure
 
 For a visual reference, watch [Ubisoft’s comparison of parkour in Assassin’s Creed Unity and on a real course](https://www.youtube.com/watch?v=IAuDn3X-BpI). Then watch the order of the movement in Ascent. Before a climb she starts her reach on the last stride. Once her hand takes her weight, the fixed handhold controls the wrist.
 
-The street jump at 56.15 seconds is a useful check on the legs. The foot that pushes off trails the other knee, then swings through to meet the landing tread. Watch the shoulder roll that follows the drop.
+On seed `42`, the street jump at 51.78 seconds is a useful check on the legs. The foot that pushes off trails the other knee, then swings through to meet the landing tread. Watch the shoulder roll that follows the drop.
 
 To inspect the climb and an open stride at the same resolution, run these from the repository root after building.
 

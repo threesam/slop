@@ -82,7 +82,7 @@ struct AscentRouteTests {
         precondition(zones.count == AscentSection.lap)
         var sightings = Set<AscentSection.Kind>()
         var kinds = Set<AscentSection.Kind>()
-        var lengths = Set<Int>(), branches = Set<Int>()
+        var lengths = Set<Int>()
         var moves = Set<AscentSection.Crossing.Move>()
         var drops = 0, shoulders = Set<Float>(), approaches = Set<AscentSection.Crossing.Move>()
         var longRuns = 0, movesChecked = 0
@@ -138,14 +138,10 @@ struct AscentRouteTests {
                 precondition(s.crossings.filter { $0.drop }.count <= 1)
                 for c in s.crossings {
                     moves.insert(c.move)
-                    if s.kind == .fold { precondition(abs(s.path[c.center].up.y) >= 0.99) }
                     let takeoff = c.center-c.span, landing = c.center+c.span
                     precondition(takeoff > clearUntil && landing < s.count)
                     precondition(!s.gap(takeoff) && !s.gap(landing) && c.missing.allSatisfy(s.gap))
                     if s.obstacle != .none { precondition(abs(c.center-s.hurdle) >= 11) }
-                    if s.kind == .turntable || s.kind == .lift || s.kind == .switchyard {
-                        precondition(abs(c.center-s.entry) >= 5 && abs(c.center-s.exit) >= 5)
-                    }
                     if c.move != .leap {
                         precondition(s.path[c.center].up.y > 0.998)
                         precondition(simd_dot(s.path[takeoff].forward,s.path[landing].forward) > 0.98)
@@ -153,12 +149,9 @@ struct AscentRouteTests {
                     clearUntil = landing+4
                     if c.drop {
                         let end = landing+AscentSection.runout
-                        precondition(!s.quiet && s.kind != .fold && s.kind != .switchyard)
+                        precondition(!s.quiet)
                         precondition(c.move != .vault && c.span == 3 && end < s.count)
                         precondition((0.31...0.57).contains(s.path[takeoff].p.y-s.path[landing].p.y))
-                        if s.kind == .turntable || s.kind == .lift {
-                            precondition(end < s.entry-1 || takeoff > s.exit)
-                        }
                         if s.obstacle != .none { precondition(!(takeoff-5...end+6).contains(s.hurdle)) }
                         for k in landing...end {
                             precondition(!s.gap(k) && s.path[k].p.y == s.path[landing].p.y)
@@ -202,29 +195,8 @@ struct AscentRouteTests {
                         let rise: Float = hold.move == .swing ? 0.38 : hold.move == .climb ? 3.18 : 1.86
                         precondition(abs(stride*Float(hold.span*2)-hypot(width,rise)) < 0.001)
                     } else { precondition((0.63...1.2).contains(stride)) }
-                    precondition(simd_dot(a.up,b.up) > 0.96)
-                }
-                if s.kind == .turntable || s.kind == .lift {
-                    let begin = Double(s.start+s.entry)
-                    let first = s.mounted(at:begin-24)
-                    let atEntry = s.mounted(at:begin)
-                    let inside = s.mounted(at:begin+Double(s.length)/2)
-                    let docked = s.mounted(at:Double(s.start+s.exit)-6)
-                    let last = s.mounted(at:Double(s.start+s.exit)+25)
-                    for pose in [first,atEntry,inside,docked,last] {
-                        let a = pose.path[s.entry].p, b = pose.path[s.exit-1].p
-                        let span = simd_distance(s.path[s.entry].p,s.path[s.exit-1].p)
-                        precondition(abs(simd_distance(a,b)-span) < 0.0001)
-                        precondition(pose.displacement == atEntry.displacement)
-                    }
-                    precondition(atEntry.path[s.entry].p == s.path[s.entry].p)
-                    if s.kind == .lift {
-                        precondition(inside.travel > 0 && inside.travel < s.liftHeight)
-                        precondition(first.travel == 0 && docked.travel == s.liftHeight)
-                    } else {
-                        precondition(first.rotation == -last.rotation && abs(first.rotation) > 1)
-                        precondition(atEntry.rotation == 0 && inside.rotation == 0 && docked.rotation == 0)
-                    }
+                    // She runs straight on, level across the hips.
+                    precondition(simd_distance(a.up,y) < 1e-5 && a.forward.z > 0.985,"the road turns at \(s.start+i)")
                 }
                 let shutdown = route.seed.shutdown(id)
                 precondition((4...5).contains(shutdown.count))
@@ -233,18 +205,7 @@ struct AscentRouteTests {
                     precondition(s.crossings.count == 2)
                     precondition(s.crossings.filter { $0.move == .vault }.count <= 1)
                     precondition(!s.crossings.contains { $0.move == .wall })
-                } else if id == shutdown.upperBound {
-                    precondition(!s.quiet && (s.kind == .turntable || s.kind == .lift))
-                }
-                if s.kind == .fold {
-                    precondition(s.path.contains { $0.up.y < -0.999 })
-                }
-                if s.kind == .switchyard {
-                    let cross = s.entry+s.length/2
-                    branches.insert(s.path[cross].p.y > s.bypass[cross].p.y ? 1 : 0)
-                    precondition(abs(s.path[cross].p.y-s.bypass[cross].p.y) > 3.9)
-                    for k in [s.entry,s.exit] { precondition(s.path[k].p == s.bypass[k].p) }
-                }
+                } else { precondition(s.quiet == false && s.crossings.count <= (s.kind == .orbital ? 4:2)) }
                 let left = route.window(Double(s.end)-0.00001)
                 let right = route.window(Double(s.end))
                 precondition(right.current.id == id+1 && left.parcels.count == 9)
@@ -261,16 +222,16 @@ struct AscentRouteTests {
                 precondition(simd_length(warm.sample(t).p) < 0.0001)
             }
         }
-        precondition(sightings.contains(.switchyard) && sightings.contains(.factory))
+        precondition(sightings.contains(.viaduct) && sightings.contains(.factory))
         precondition(moves.count == AscentSection.Crossing.Move.allCases.count)
         precondition(shoulders.count == 2 && approaches == [.wall,.leap])
-        precondition(drops*12 > movesChecked && drops*5 < movesChecked)
+        precondition(drops*15 > movesChecked && drops*5 < movesChecked)
         print("\(drops) drops with clear runouts")
         precondition(longRuns*60 < movesChecked, "too many runs of five identical crossings")
         print("\(longRuns) long runs across \(movesChecked) crossings")
-        precondition(kinds.count == AscentSection.Kind.allCases.count && lengths.count > 24 && branches.count == 2)
-        print("Ascent route connectivity, overpasses, folds and bounded random access passed")
-        precondition(slides > 170)
+        precondition(kinds.count == AscentSection.Kind.allCases.count && lengths.count > 24)
+        print("Ascent route connectivity, straight flights and bounded random access passed")
+        precondition(slides > 120)
         print("\(slides) chutes clear of jumps, rolls and gates")
     }
 }

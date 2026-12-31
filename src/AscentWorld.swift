@@ -567,33 +567,6 @@ extension Ascent {
             }
         }
 
-        // Three counter-rotating collars surround the staircase. They leave
-        // a clear bore through the middle, even where the route curves.
-        func collar(_ i: Int, _ p: Vector, _ grade: Float) {
-            let center = p + up*0.92
-            let angle = motion.time * (0.29+0.21*Double(motion.random(i,22)))
-            let spin = Float(angle.truncatingRemainder(dividingBy: 2*Double.pi))
-            for j in 0...2 {
-                let radius: Float = j == 1 ? 4.6 : 5.7
-                let axis = center + (north + up*grade) * (Float(j-1)*1.72)
-                let count = 48
-                for n in 0..<count {
-                    let a = Float(n)*2*Float.pi/Float(count) + (j == 1 ? -spin : spin) + Float(j)
-                    let out = Vector(cos(a),sin(a),0)
-                    let tangent = Vector(sin(a),-cos(a),0)
-                    let p = axis+out*radius
-                    let tooth = n%4 == 0
-                    let depth: Float = tooth ? 1.36 : 0.78
-                    let size = Vector(radius*0.127,depth,1.12)
-                    box(p,size,7,0.85,x:tangent,y:out)
-                    if tooth {
-                        box(p-north*0.58,Vector(0.26,1.1,0.09),6,x:tangent,y:out)
-                        box(p-out*Float(0.63)-north*Float(0.53),Vector(0.41,0.15,0.16),2,x:tangent,y:out)
-                    }
-                }
-            }
-        }
-
         func gantry(_ i: Int, _ anchor: Vector) {
             let p = anchor + up*(14+4*motion.random(i,5))
             let reach = sin(Float(motion.time.truncatingRemainder(dividingBy: 12)*Double.pi/6)+motion.random(i,7)*5)
