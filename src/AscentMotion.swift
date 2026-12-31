@@ -429,8 +429,11 @@ struct AscentMotion {
         let pitch = min(0.45,max(-0.46,grade-0.13)) + 0.012*Float(sin(0.81*time)) - spot + 0.17*slide - ledge*0.49
         let aim = pitch + 0.039*(link?.prepare ?? 0) - 0.036*(link?.settle ?? 0) - 0.22*spotTurn
         let forward = heading*cos(aim) + vertical*sin(aim)
-        let bank = side*(0.36*wall - 0.27*vault + 0.06*air - 0.07*impact)-0.26*steer
-        let roll = 0.008*cos(stride) + 0.013*heading.x + slide*0.085 - duck*0.048 + bank - 0.054*shift
+        // Eyes stay level while she turns in. A little of the body's lean
+        // reaches the head after the planted foot has pushed off.
+        let late = blend((cutAge+0.5)/2.4)*blend((5-cutAge)/2.8)*(road.current.cut?.side ?? 0)
+        let bank = side*(0.12*wall - 0.09*vault + 0.03*air - 0.03*impact)-0.07*late
+        let roll = 0.008*cos(stride) + slide*0.085 - duck*0.048 + bank - 0.03*shift
         let right = across*cos(roll) + simd_cross(forward,across)*sin(roll)
         return Gaze(eye: eye, forward: forward, right: right)
     }

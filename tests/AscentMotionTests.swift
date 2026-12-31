@@ -103,7 +103,7 @@ struct AscentMotionTests {
                             let foot = run.leg(run.side < 0 ? 0 : 1).foot
                             let support = run.crossingPoint(AscentVector(run.side*1.166,0.63+crossing.extraLift,0))
                             precondition(simd_distance(foot,support) < 0.0001)
-                            precondition(abs(view.right.y) > 0.32)
+                            precondition(abs(view.right.y) < 0.16, "the head tips off a wall")
                             braces += 1
                         }
                     }
@@ -327,6 +327,7 @@ struct AscentMotionTests {
                     let early = sample(k-2), pivot = sample(k)
                     precondition(early.exitYaw*cut.side > 0.2 && abs(early.hipYaw) < 0.001)
                     precondition(pivot.hipYaw*cut.side > 0.05 && abs(sample(k+2).exitYaw) < 0.001)
+                    precondition(abs(pivot.gaze.right.y) < 0.03, "the head tips into a turn")
                     turns.insert(cut.side)
                 }
                 for c in section.crossings {
