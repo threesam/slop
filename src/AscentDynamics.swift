@@ -107,7 +107,7 @@ struct AscentRun {
             mix *= ease(max(-age,age-Float(AscentSection.runout))/2)
         }
         if s.obstacle != .none { mix *= ease((abs(local-Float(s.hurdle))-3.2)/2.2) }
-        if let p = s.passage, !p.running {
+        if let p = s.passage {
             mix *= ease(max(Float(p.start)-local,local-Float(p.end))/2)
         }
         if s.kind == .fold { mix *= ease(max(Float(s.entry)-local,local-Float(s.exit))/3) }

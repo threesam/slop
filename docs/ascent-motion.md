@@ -8,7 +8,6 @@ Use seed `17543` and the default third-person camera. The times below are second
 | --- | --- | --- |
 | 26.45–30.38 | On a clear flight, the trailing heel folds up and both boots briefly clear the stairs. The opposite arm comes forward. Look for a shorter final step before the swing. | [Animation Mentor’s run cycle tutorial](https://www.animationmentor.com/blog/animating-dynamic-run-cycles/) explains how the airborne phase distinguishes a run from a walk. |
 | 4.25–6.59 | The camera swings alongside the wall. One arm bears weight while the other reaches. The whole figure should remain visible as the boots push up. | [David Rosen’s procedural animation talk](https://www.youtube.com/watch?v=LNidsMesxSE) shows how to build fluid movement from a few key poses. |
-| 84.61–89.59 | The path narrows. Keep the same running rhythm across the beam and watch for a sliding foot where it widens again. | [Ubisoft’s motion matching article](https://www.ubisoft.com/en-us/studio/laforge/news/6xXL85Q3bF2vEj76xmnmIu/introducing-learned-motion-matching) explains why foot positions, velocities and the path ahead help maintain continuity. |
 
 ## How Ascent uses the route
 

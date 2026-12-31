@@ -115,8 +115,7 @@ extension Ascent.Flight {
             // Follow the hillside under the path, leaving a real cut below
             // each jump. Lots are terraced out from the rising sidewalk.
             let passage = s.passage?.steps.overlaps((i-10)..<(next+7)) == true
-            let ledge = s.passage?.shelf == true && s.passage?.steps.overlaps((i-2)..<(next+2)) == true
-            let turn = s.needsWideBay(i,next) || ledge
+            let turn = s.needsWideBay(i,next)
             let margin: Float = turn ? 5.65:0
             // Leave the first bank beyond a tall face recessed too.
             // Otherwise its uphill slab can extend over the lower grips.
@@ -125,9 +124,7 @@ extension Ascent.Flight {
             }
             let paved = street.shops.blend(key)
             let ground: Float = motion.random(key,516) < paved ? 15 : 12
-            if !ledge {
-                box(mid-up*(cut ? 5.7 : 2.12),V(56,2.8,depth+2.16),ground,0.80,x:right,y:normal,z:axis)
-            }
+            box(mid-up*(cut ? 5.7 : 2.12),V(56,2.8,depth+2.16),ground,0.80,x:right,y:normal,z:axis)
             for sign: Float in [-1,1] {
                 let id = key*2+(sign>0 ? 1:0)
                 let edge = mid+right*(sign*(9+margin))
@@ -187,8 +184,7 @@ extension Ascent.Flight {
             let p = parcel.origin+pose.p
             if simd_length_squared(p) > 87*87 { continue }
             let out = pose.right*lot.side, key = lot.key
-            let turn = s.needsWideBay(lot.step-4,lot.step+4) ||
-                (s.passage?.shelf == true && s.passage?.steps.overlaps((lot.step-4)..<(lot.step+5)) == true)
+            let turn = s.needsWideBay(lot.step-4,lot.step+4)
             let position = p+out*(9.95+lot.setback+(turn ? 5.65:0))-up*0.32
             switch lot.use {
             case .trees:

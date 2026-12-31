@@ -277,8 +277,6 @@ struct AscentSection {
         }
         if kind != .orbital {
             planCrossings(seed)
-            // Reserve the deep shaft before filling this hall with jumps.
-            if Self.slot(id) == 8 || (quiet && zone == .outskirts) { planPassage(seed) }
             if !reentry { planDrop(seed) }
             planHolds(seed)
             if [1,7].contains(Self.slot(id)) {
@@ -288,7 +286,7 @@ struct AscentSection {
                     crossings.removeAll { $0.landing+3 > run.lowerBound && $0.center-$0.span-3 < run.upperBound }
                 }
             }
-            if passage == nil { planPassage(seed) }
+            planPassage(seed)
             if kind == .trail && Self.slot(id) > 0 { street.subdivide(path,start,seed) }
         }
         var xs = (path+bypass).map { $0.p.x }
@@ -318,15 +316,14 @@ struct AscentSection {
     private mutating func planPassage(_ seed: AscentSeed) {
         let slot = Self.slot(id)
         guard kind == .trail || kind == .factory || kind == .viaduct else { return }
-        guard slot != 1 && slot != 7 else { return }
-        let shelf = slot == 2 || slot == 4 || slot == 8
+        guard ![1,2,4,7,8].contains(slot) else { return }
         let minStep = kind == .viaduct ? 26 : reentry ? 10:5
-        let lengths = shelf ? 20...(23+Int(seed.draw(id,561)*9)) : 13...(17+Int(seed.draw(id,561)*10))
+        let lengths = 13...(17+Int(seed.draw(id,561)*10))
         guard let steps = stretch(seed,lengths,from:minStep,to:count-4,channel:562) else { return }
-        let run = AscentPassage(start:steps.lowerBound,end:steps.upperBound,shelf:shelf,
+        let run = AscentPassage(start:steps.lowerBound,end:steps.upperBound,
                                 side:seed.draw(id,563) < 0.5 ? -1:1,
                                 grade:0.30+0.18*seed.draw(id,564),
-                                speed:shelf ? AscentPassage.stride : 0.37+0.38*seed.draw(id,565))
+                                speed:0.37+0.38*seed.draw(id,565))
         crossings.removeAll { $0.landing+3 > run.start && $0.center-$0.span-3 < run.end }
         run.shape(&path)
         passage = run

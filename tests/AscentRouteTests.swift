@@ -8,22 +8,15 @@ struct AscentRouteTests {
         let stairs = (0...36).map { i in
             AscentPose(p:AscentVector(0,Float(i)*0.2,Float(i)*0.755),forward:z,up:y)
         }
-        for shelf in [true,false] {
-            let passage = AscentPassage(start:4,end:30,shelf:shelf,side:1,grade:0.42,speed:shelf ? 0.1:0.58)
-            var path = stairs
-            passage.shape(&path)
-            let stride = passage.steps.map { path[$0+1].p-path[$0].p }
-            precondition(stride.allSatisfy { $0.z > 0 && $0.y <= 0 })
-            precondition(path[4].p == stairs[4].p)
-            precondition(simd_distance(path[36].p-path[30].p,stairs[36].p-stairs[30].p) < 0.0001)
-            if shelf {
-                precondition(path[30].p.y == path[4].p.y)
-                precondition(stride[12].z < 0.01 && stride[6].z < stride[1].z)
-            } else {
-                precondition(path[30].p.y < path[4].p.y-6)
-                precondition(stride[16].z > stride[2].z && stride[24].z < stride[16].z)
-            }
-        }
+        let passage = AscentPassage(start:4,end:30,side:1,grade:0.42,speed:0.58)
+        var path = stairs
+        passage.shape(&path)
+        let stride = passage.steps.map { path[$0+1].p-path[$0].p }
+        precondition(stride.allSatisfy { $0.z > 0 && $0.y <= 0 })
+        precondition(path[4].p == stairs[4].p)
+        precondition(simd_distance(path[36].p-path[30].p,stairs[36].p-stairs[30].p) < 0.0001)
+        precondition(path[30].p.y < path[4].p.y-6)
+        precondition(stride[16].z > stride[2].z && stride[24].z < stride[16].z)
     }
 
     static func checkStreets() {
@@ -93,7 +86,7 @@ struct AscentRouteTests {
         var moves = Set<AscentSection.Crossing.Move>()
         var drops = 0, shoulders = Set<Float>(), approaches = Set<AscentSection.Crossing.Move>()
         var longRuns = 0, movesChecked = 0
-        var slides = 0, shelves = 0
+        var slides = 0
         for seed in [UInt64(0),21,73,149,42,UInt64.max,1<<43] {
             let route = AscentRoute(seed)
             var lastEvent = -100
@@ -133,12 +126,7 @@ struct AscentRouteTests {
                 precondition(s.path.count == s.count+1 && s.count >= 80)
                 var clearUntil = 0
                 if let p = s.passage {
-                    if p.shelf {
-                        shelves += 1
-                        precondition(p.running)
-                        let span = simd_distance(s.path[p.start].p,s.path[p.end].p)
-                        precondition(abs(span-Float(p.length)*AscentPassage.stride) < 0.0002)
-                    } else { slides += 1 }
+                    slides += 1
                     precondition(p.steps.allSatisfy { !s.gap($0) })
                     precondition(p.start >= 5 && p.end <= s.count-4)
                     if s.obstacle != .none { precondition(!(p.start-5...p.end+5).contains(s.hurdle)) }
@@ -282,7 +270,7 @@ struct AscentRouteTests {
         print("\(longRuns) long runs across \(movesChecked) crossings")
         precondition(kinds.count == AscentSection.Kind.allCases.count && lengths.count > 24 && branches.count == 2)
         print("Ascent route connectivity, overpasses, folds and bounded random access passed")
-        precondition(slides > 170 && shelves > 73)
-        print("\(slides) chutes and \(shelves) ledges clear of jumps, rolls and gates")
+        precondition(slides > 170)
+        print("\(slides) chutes clear of jumps, rolls and gates")
     }
 }

@@ -137,7 +137,7 @@ Through her eyes, each climb begins on open ground. For the first 40 seconds or 
 
 The route also reserves space for a bar swing, a cat leap onto a ledge or a 3.18 m wall climb. The runner jumps to the first hold, walks the boots up the face and reaches hand over hand before pressing out on top. In a linked pair the runner has six to eight strides to recover. The bend and the next hold determine which arm leads, so a right-handed catch can lead straight into another one. [AscentTransfer.swift](src/AscentTransfer.swift) shares grip positions with the scenery and both cameras. [AscentHands.swift](src/AscentHands.swift) sets wrist rotation, thumb opposition and the bend at each finger joint.
 
-She carries her running stride across the narrow beams above the shafts. On a chute she sits back, skims downhill on her heels and brakes into the next stairs. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) places each shoe along the slide.
+On a chute she sits back, skims downhill on her heels and brakes into the next stairs. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) places each shoe along the slide.
 
 On a clear flight she takes two stairs at a time, then shortens her stride for a precise takeoff. [AscentStride.swift](src/AscentStride.swift) chooses the footholds. [AscentDynamics.swift](src/AscentDynamics.swift) carries the hips between them under gravity. The heel lifts around a planted toe and the opposite elbow swings with the driving knee. The route clock keeps running at the same speed.
 
@@ -163,7 +163,6 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 21 | 43 | Hillside houses and utility poles |
 | 21 | 60 | The shopping strip at sundown |
 | 17543 | 70.49–74.89 | A steel chute down past the storefronts |
-| 17543 | 84.61–89.59 | A run across a narrow beam above a shaft |
 | 42 | 81.66 | A courier on the other fork |
 | 21 | 101.56 | A walking foundry crossing the skyline |
 | 21 | 125.51 | Riding the lift |

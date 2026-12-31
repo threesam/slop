@@ -199,7 +199,7 @@ struct AscentClearanceTests {
         precondition(grips == [.swing,.mantle,.climb] && stagger > 15)
         print("Ascent staggered grips, fixed palms and camera clearance passed in both views")
 
-        for (seed,id) in [(UInt64(17543),0),(17543,3),(17543,4),(17543,8),(21,2)] {
+        for (seed,id) in [(UInt64(17543),0),(17543,3),(17543,10),(21,3),(21,5)] {
             let route = AscentRoute(seed)
             let s = AscentSection(route.seed,id)
             let run = s.passage!
@@ -214,7 +214,7 @@ struct AscentClearanceTests {
                 }
             }
         }
-        print("Ascent shelf and downhill cameras clear at 60 Hz")
+        print("Ascent downhill cameras clear at 60 Hz")
 
         for (seed,id) in [(UInt64(17543),1),(17543,7),(21,1),(73,7),(0,7),(149,1)] {
             let route = AscentRoute(seed)

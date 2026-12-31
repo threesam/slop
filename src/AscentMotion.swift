@@ -372,13 +372,7 @@ struct AscentMotion {
     var runningGaze: Gaze {
         // Look several strides ahead on the continuous route. Aiming
         // at individual treads would make the horizon jump on every step.
-        var ahead = point(step+4.5)
-        if let p = road.current.passage, p.shelf && !p.running {
-            let local = step-Double(road.current.start)
-            let look = blend(Float(local-Double(p.start)+2.6)/2.6)*blend(Float(Double(p.end)-local)/4)
-            let exit = point(Double(road.current.start+p.end))
-            ahead += (exit-ahead)*look
-        }
+        let ahead = point(step+4.5)
         let heading = simd_normalize(Vector(ahead.x,0,ahead.z))
         let vertical = Vector(0,1,0)
         let across = simd_cross(vertical,heading)
@@ -439,8 +433,7 @@ struct AscentMotion {
         let v = foot-root, dir = simd_normalize(v)
         var plane = Vector(0.077*sign,0,1)
         if let traverse {
-            let bend = traverse.path.shelf ? Vector(traverse.side,0,0.36) : Vector(0.21*sign,1,0.26)
-            plane += (bend-plane)*traverse.weight
+            plane += (Vector(0.21*sign,1,0.26)-plane)*traverse.weight
         }
         let pole = simd_normalize(plane - dir*simd_dot(plane,dir))
         let reach = max(Float(0),0.46*0.46-simd_length_squared(v)*0.25)

@@ -4,30 +4,19 @@ import simd
 // Vary the ground covered per tick without retiming any landings.
 struct AscentPassage {
     let start, end: Int
-    let shelf: Bool
     let side, grade, speed: Float
     var length: Int { end-start }
     var steps: Range<Int> { start..<end }
-    static let wall: Float = 0.43
     static let stride: Float = 0.755
-    var running: Bool { shelf && speed >= Self.stride }
 
     func distance(_ step: Float) -> Float {
-        if running { return Self.stride }
         let left = Float(length)-step
-        if shelf {
-            // Decelerate on solid footing, hesitate over the shaft, and
-            // move again. Keep a nonzero tangent for the scenery frames.
-            let edge = AscentCurve.ease((min(step,left)-0.4)/3.1)
-            let stop = AscentCurve.ease((abs(step-Float(length)*0.51)-1.45)/1.85)
-            return Self.stride+(0.006+speed*stop-Self.stride)*edge
-        }
         let fast = AscentCurve.ease((step-1.4)/(0.61*Float(length)))
         return Self.stride+speed*fast*AscentCurve.ease((left-0.9)/4.1)
     }
 
     func slope(_ step: Float) -> Float {
-        shelf ? 0 : grade*AscentCurve.ease((step-1.4)/3.1)*AscentCurve.ease((Float(length)-step-1.6)/3.5)
+        grade*AscentCurve.ease((step-1.4)/3.1)*AscentCurve.ease((Float(length)-step-1.6)/3.5)
     }
 
     func shape(_ path: inout [AscentPose]) {

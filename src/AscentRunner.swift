@@ -37,7 +37,7 @@ extension Ascent.Flight {
         let frame = motion.road.frame
         let gravity = motion.dive?.spread ?? 0
         let catchWeight = motion.transfer?.load ?? 0
-        let skid = motion.traverse?.skid ?? 0
+        let skid = motion.traverse?.weight ?? 0
         let gait = (1-gravity)*(1-catchWeight)*(1-skid)
         var p = knot
         for i in 0..<8 {

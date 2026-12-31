@@ -11,7 +11,7 @@ extension Ascent.Flight {
         if let path = s.passage {
             let center = parcel.origin+s.path[(path.start+path.end)/2].p
             if simd_length_squared(center) < 89*89 {
-                if path.shelf { ledge(parcel,path) } else { chute(parcel,path) }
+                chute(parcel,path)
             }
         }
         for k in 0..<s.count {

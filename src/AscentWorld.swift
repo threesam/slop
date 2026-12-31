@@ -101,10 +101,9 @@ extension Ascent {
             var position = eye
             var target = look
             if let move = motion.traverse {
-                let flank = move.side*move.edge
-                let follow = V(flank*2.87,2.54+move.slope*2.55,-3.45+move.edge*1.4)
+                let follow = V(0,2.54+move.slope*2.55,-3.45)
                 position += (follow-position)*move.weight
-                let focus = move.hips+up*(0.51-0.79*move.glance)+north*(0.36+move.skid)
+                let focus = move.hips+up*0.51+north*(0.36+move.weight)
                 target += (focus-target)*move.weight
             }
             if let hold = motion.transfer {
@@ -120,19 +119,6 @@ extension Ascent {
                 let trail = center + V(0.52*sin(dive.elapsed*0.53)+1.45*dive.entry,sin(pitch)*4.65,-cos(pitch)*4.65)
                 position += (trail-position)*dive.spread
                 target += (center-target)*dive.spread
-            }
-            // The trailing camera is still beside the wall for a few
-            // strides after the runner has stepped onto the landing.
-            let s = motion.road.current
-            if let run = s.passage, run.shelf {
-                let a = s.path[run.start].p, b = s.path[run.end].p
-                let z = simd_normalize(b-a)
-                let open = simd_cross(up,z)*run.side
-                let p = motion.road.frame.p+motion.road.frame.world(position)-a
-                let along = simd_dot(p,z)
-                let inset = min(along,simd_length(b-a)-along)
-                let room = max(0,0.44-simd_dot(p,open))*AscentCurve.ease((inset+1.48)/1.79)
-                position += motion.road.frame.local(open)*room
             }
             let forward = simd_normalize(target-position)
             let right = simd_normalize(simd_cross(up,forward))
@@ -356,11 +342,8 @@ extension Ascent {
             cloth(root,knee,0.113,0.079,3,1.4)
             cloth(knee,foot,0.087,0.053,3,1.25)
             cloth(foot,foot+(knee-foot)*0.33,0.074,0.084,3,0.74)
-            var toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
+            let toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
             let down = -up
-            if let move = motion.traverse, move.path.shelf {
-                toe = simd_normalize(toe+(V(move.side,0,0.17)-toe)*move.weight)
-            }
             let sole = foot + down*0.024
             cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
             cloth(sole-toe*0.041+down*0.04,sole+toe*0.184+down*0.04,0.069,0.069,3,1.38,flat:0.38)
@@ -465,8 +448,7 @@ extension Ascent {
             cloth(waist,neck,0.158,0.20,4,1,flat:0.77)
             cloth(hem-up*0.023,hem+up*0.039,0.196,0.18,4,0.76,flat:0.83)
             // Tuck the chin away from the weight-bearing shoulder.
-            let bow = (motion.traverse?.glance ?? 0)*0.79
-            let crown = simd_normalize(curl(up+bodyFront*bow,V(-0.87*lead,0.15,0.55)))
+            let crown = simd_normalize(curl(up,V(-0.87*lead,0.15,0.55)))
             let headRight = gather == 0 ? bodyRight : east
             let face = simd_normalize(simd_cross(headRight,crown))
             cloth(neck,neck+crown*0.075+face*0.024,0.155,0.117,4,0.78)
@@ -488,8 +470,7 @@ extension Ascent {
             for k in 1...9 {
                 let f = Float(k)/9
                 let wave = Float((motion.time*9.8).truncatingRemainder(dividingBy: 2*Double.pi))-f*6
-                let drift = Vector(-0.14 - f*(0.46 + 0.13*sin(wave)),-f*(0.28+0.10*sin(wave+0.7)),-f*0.76)
-                let trail = drift+V(f*0.14,-f*0.37,f*0.48)*(motion.traverse?.edge ?? 0)
+                let trail = Vector(-0.14 - f*(0.46 + 0.13*sin(wave)),-f*(0.28+0.10*sin(wave+0.7)),-f*0.76)
                 let b = neck + curl(trail*0.58,V(-0.135,-0.22*f,-0.28*f))
                 bar(a,b,(1-0.6*f)*0.054,4,1.46)
                 a = b
