@@ -22,9 +22,9 @@ struct AscentTraverse {
         path = p
         age = t
         let margin: Float = p.shelf ? 4.1:3
-        weight = AscentCorner.ease(min(t,remaining)/margin)
+        weight = AscentCurve.ease(min(t,remaining)/margin)
         let near = min(t,remaining)
-        glance = p.shelf ? AscentCorner.ease((near-3.7)/5.6) : 0
+        glance = p.shelf ? AscentCurve.ease((near-3.7)/5.6) : 0
         let origin = road.current.path[p.start]
         let delta = road.frame.p-origin.p
         let dz = hypot(delta.x,delta.z)
@@ -55,7 +55,7 @@ struct AscentTraverse {
             let k = phase+(lead ? 0:1)
             let u = k-2*floor(k*0.5)
             let lift = max(0,u-1)
-            let shift = (0.5-u+2*AscentCorner.ease(lift))*0.24
+            let shift = (0.5-u+2*AscentCurve.ease(lift))*0.24
             let z: Float = (lead ? 0.205:-0.205)+shift
             return (V(0.022*sign,0.098+0.087*sin(lift*Float.pi),z),0)
         }

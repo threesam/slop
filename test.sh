@@ -10,9 +10,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 swiftc src/Schedule.swift tests/ScheduleTests.swift -o "$tmp/schedule-tests"
 "$tmp/schedule-tests"
-swiftc src/AscentRoute.swift src/AscentCorner.swift src/AscentCut.swift src/AscentScenery.swift src/AscentPassage.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
+swiftc src/AscentRoute.swift src/AscentCut.swift src/AscentScenery.swift src/AscentPassage.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
 "$tmp/ascent-route-tests"
-swiftc src/AscentRoute.swift src/AscentCorner.swift src/AscentCut.swift src/AscentScenery.swift src/AscentPassage.swift src/AscentMotion.swift src/AscentStride.swift src/AscentDynamics.swift src/AscentJourney.swift src/AscentTransfer.swift src/AscentCornerMotion.swift src/AscentTraverse.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
+swiftc src/AscentRoute.swift src/AscentCut.swift src/AscentScenery.swift src/AscentPassage.swift src/AscentMotion.swift src/AscentStride.swift src/AscentDynamics.swift src/AscentJourney.swift src/AscentTransfer.swift src/AscentTraverse.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
 "$tmp/ascent-tests"
 swiftc -O -j 4 src/Ascent*.swift tests/AscentClearanceTests.swift -o "$tmp/ascent-clearance"
 "$tmp/ascent-clearance"
@@ -81,7 +81,7 @@ printf '0 0\n12390 0\n' | PIXEL_SEED=4 ./build/slop --ascent --driven --raw 320 
 tail -c $((320 * 180 * 4)) "$tmp/inversion" > "$tmp/joined"
 PIXEL_SEED=4 ./build/slop --ascent --raw 320 180 60 1 206.5 12 > "$tmp/cold"
 cmp "$tmp/cold" "$tmp/joined"
-# Rejoin during a roll, a corner handoff, a swing, a mixed street, re-entry and the next landing.
+# Rejoin during a roll, a landing, a swing, a mixed street, re-entry and the next landing.
 for view in --ascent --ascent-pov; do
   printf '0 0\n600 0\n798 0\n2040 0\n3330 0\n16080 0\n17550 0\n' | PIXEL_SEED=21 ./build/slop "$view" --driven --raw 320 180 60 0 0 now > "$tmp/lap"
   # Driven frames include a line with their absolute index before the pixels.

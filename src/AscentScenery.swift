@@ -7,8 +7,7 @@ extension AscentSection {
     // exit and put trusses across the jump.
     func frontage(_ index: Int) -> AscentPose {
         let span: ClosedRange<Int>
-        if let c = corner, (c.start...c.end).contains(index) { span = c.start...c.end }
-        else if let c = cut, (c.start...c.end).contains(index) { span = c.start...c.end }
+        if let c = cut, (c.start...c.end).contains(index) { span = c.start...c.end }
         else { return path[index] }
         let a = path[span.lowerBound], b = path[span.upperBound]
         let t = Float(index-span.lowerBound)/Float(span.upperBound-span.lowerBound)
@@ -17,7 +16,6 @@ extension AscentSection {
     }
 
     func needsWideBay(_ start: Int, _ end: Int) -> Bool {
-        if let c = corner, end >= c.start && start <= c.end { return true }
         if let c = cut, end >= c.start && start <= c.end { return true }
         // Reserve the flank for the whole sweep, including the approach.
         // Keep the banks fixed even when switching views or seeking.

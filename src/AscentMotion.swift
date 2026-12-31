@@ -364,8 +364,7 @@ struct AscentMotion {
         let swing = (0.048*sin(beat)*(1-mix)-0.042*(run?.drive ?? 0)*mix)*(1-(roll?.tuck ?? 0))
         let base = Vector(0.103*cos(yaw)+swing*sin(yaw),0,swing*cos(yaw)-0.103*sin(yaw))
         if let traverse { return base+(traverse.right*0.103-base)*traverse.weight }
-        guard let hold = transfer, hold.corner != nil else { return base }
-        return base+(hold.pivot.right*0.103-base)*hold.weight
+        return base
     }
 
     struct Gaze {
@@ -466,9 +465,6 @@ struct AscentMotion {
         if let traverse {
             let bend = traverse.path.shelf ? Vector(traverse.side,0,0.36) : Vector(0.21*sign,1,0.26)
             plane += (bend-plane)*traverse.weight
-        }
-        if let hold = transfer, hold.corner != nil {
-            plane += (hold.pivot.world(plane)-plane)*hold.weight
         }
         let pole = simd_normalize(plane - dir*simd_dot(plane,dir))
         let reach = max(Float(0),0.46*0.46-simd_length_squared(v)*0.25)

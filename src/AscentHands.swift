@@ -110,16 +110,8 @@ extension Ascent.Flight {
             fan += (0.94-0.86*point-fan)*glide
         }
         if let hold = motion.transfer {
-            if let corner = hold.corner {
-                let skim = corner.skim(side)
-                let turn = AscentHand.frame(corner.origin.forward,right:corner.origin.right,up:up)
-                let flat = turn*simd_quatf(angle:side*Float.pi/2,axis:north)
-                orientation = simd_slerp(orientation,flat,skim)
-                curl += (0.06-curl)*skim
-                fan += (0.87-fan)*skim
-            }
             let grip = hold.lock(side)
-            let aim = hold.corner?.gripDirection(side) ?? hold.pivot.forward
+            let aim = hold.pivot.forward
             let frame = AscentHand.frame(aim,right:simd_cross(up,aim),up:up)
             let hook = simd_quatf(angle:hold.swing ? -0.37:0,axis:east)
             orientation = simd_slerp(orientation,frame*hook,grip)

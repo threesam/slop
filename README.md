@@ -135,8 +135,6 @@ Ascent follows her in third person through the entire run, including the dive an
 
 The route also reserves space for a bar swing, a cat leap onto a ledge or a 3.18 m wall climb. The runner jumps to the first hold, walks the boots up the face and reaches hand over hand before pressing out on top. In a linked pair the runner has six to eight strides to recover. The bend and the next hold determine which arm leads, so a right-handed catch can lead straight into another one. [AscentTransfer.swift](src/AscentTransfer.swift) shares grip positions with the scenery and both cameras. [AscentHands.swift](src/AscentHands.swift) sets wrist rotation, thumb opposition and the bend at each finger joint.
 
-Where the route has room to turn, the runner can take three steps along a wall and kick across the gap. One hand catches the ledge, the other reaches around the corner and the runner swings onto stairs heading 90° away from the approach. [AscentCorner.swift](src/AscentCorner.swift) places the wall, both grip faces and the new flight. [AscentCornerMotion.swift](src/AscentCornerMotion.swift) moves the runner and both cameras around those fixed points.
-
 She carries her running stride across the narrow beams above the shafts. On a chute she sits back, skims downhill on her heels and brakes into the next stairs. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) places each shoe along the slide.
 
 On an open flight she can also plant the outside shoe on a bank and cut across the old line. [AscentCut.swift](src/AscentCut.swift) turns the actual stairs by a continuous choice of angles, from about 38° to 129° either way. The camera takes a wider line to keep her feet in view.
@@ -155,17 +153,15 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 
 | Seed | Seconds | What to look for |
 | --- | ---: | --- |
-| 17543 | 1.54 | A right kick turn between the pines |
 | 21 | 1.91 | A vault over timber |
 | 42 | 2.85–4.21 | A left shoulder roll off the wall |
 | 17543 | 4.25–6.59 | The camera swings alongside her for the hand-over-hand climb out of the ravine |
-| 17543 | 7.84–11.13 | A run up the right wall and a left swing around a timber ledge |
+| 17543 | 8.93 | A right kick turn between the pines |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
-| 17543 | 14.29–17.35 | A downhill slide through the trees |
+| 17543 | 12.95–17.35 | A downhill slide through the trees |
 | 17543 | 26.45–30.38 | An open sprint into the next bar swing |
 | 21 | 28.50–35.34 | A cat leap and pull-up leading into a bar swing |
 | 21 | 43 | Hillside houses and utility poles |
-| 17543 | 46.57–49.42 | A run along the left wall and a right swing toward the houses |
 | 21 | 60 | The shopping strip at sundown |
 | 17543 | 70.49–74.89 | A steel chute down past the storefronts |
 | 17543 | 84.61–89.59 | A run across a narrow beam above a shaft |
@@ -188,7 +184,7 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 
 [AscentRoute.swift](src/AscentRoute.swift) generates a bounded neighbourhood around the runner. Both cameras and the moving stairs share those foot positions. Tune the stride and weather in [AscentMotion.swift](src/AscentMotion.swift), the drive assemblies in [AscentMachines.swift](src/AscentMachines.swift) and the rare sightings in [AscentEncounters.swift](src/AscentEncounters.swift). One climb in each pair goes through a shuttered district. The next lift or turntable restarts the machinery.
 
-See [Reading the run](docs/ascent-motion.md) for animation references and five moments to study on seed `17543`. The [Ascent pre-mortem](docs/ascent-premortem.md) covers camera clearance, hand placement, repetition and replay checks.
+See [Reading the run](docs/ascent-motion.md) for animation references and four moments to study on seed `17543`. The [Ascent pre-mortem](docs/ascent-premortem.md) covers camera clearance, hand placement, repetition and replay checks.
 
 ## A fireside mod
 

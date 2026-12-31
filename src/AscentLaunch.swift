@@ -8,13 +8,13 @@ extension Ascent.Flight {
         let base = parcel.origin
         guard simd_length_squared(base) < 85*85 else { return }
         let t = Float(motion.step-Double(s.start))
-        let open = AscentCorner.ease((t+27)/20)
+        let open = AscentCurve.ease((t+27)/20)
         let center = base+up*1.39
         let amber: Float = 2, blue: Float = 21
         let status: Float = t < -7 ? amber:blue
         for layer in 0..<3 {
             let hub = center+V(0,0.15,1.44)*Float(layer)
-            let lit = AscentCorner.ease((t+23-Float(layer)*4)/5)
+            let lit = AscentCurve.ease((t+23-Float(layer)*4)/5)
             for j in 0..<28 {
                 let a = Float(j)*Float.pi/14
                 let d = V(cos(a),sin(a),0), x = V(-sin(a),cos(a),0)
@@ -71,7 +71,7 @@ extension Ascent.Flight {
             let phase = motion.random(key,591)
             let age = max(0,t+10-13*phase)
             let drift = min(age,42)
-            let height = 0.03+AscentCorner.ease(age/6)*0.42+drift*drift*0.009
+            let height = 0.03+AscentCurve.ease(age/6)*0.42+drift*drift*0.009
             let x = side*(1.18+0.29*phase+0.083*drift)
             let z = 2+12*motion.random(key,592)+drift*0.14
             let p = base+V(x,height+0.096*z,z)

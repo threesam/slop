@@ -18,7 +18,7 @@ struct AscentCut {
         let yaw = atan2(exit.x,exit.z)
         func direction(_ k: Float, _ width: Float) -> V {
             let age = k-Float(plant)
-            let enter = AscentCorner.ease(0.5+age/width)
+            let enter = AscentCurve.ease(0.5+age/width)
             let leave = max(0,(age-2)/Float(end-plant-2))
             let turn = angle*enter+(yaw-angle)*leave
             return origin.world(AscentSection.heading(turn))
@@ -26,7 +26,7 @@ struct AscentCut {
         var point = origin.p
         for k in start+1...end {
             let d = abs(Float(k-plant)-0.5)
-            let stride: Float = 0.723+0.032*AscentCorner.ease((d-0.5)/2)
+            let stride: Float = 0.723+0.032*AscentCurve.ease((d-0.5)/2)
             point += direction(Float(k)-0.5,3.82)*stride
             point.y = path[k].p.y
             path[k] = AscentPose(p:point,forward:direction(Float(k),4.35),up:origin.up)
@@ -49,7 +49,7 @@ extension AscentSection {
             if passage?.steps.overlaps(lane) == true || sprintRun?.overlaps(lane) == true { continue }
             if obstacle != .none && (a-6...b+6).contains(hurdle) { continue }
             let crowded = crossings.filter { c in
-                let last = c.landing+(c.drop ? Self.runout : c.move == .corner ? AscentCorner.runout:0)
+                let last = c.landing+(c.drop ? Self.runout : 0)
                 return last >= lane.lowerBound && c.center-c.span < lane.upperBound
             }
             guard crowded.count <= 1 else { continue }

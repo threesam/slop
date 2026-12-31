@@ -36,7 +36,7 @@ struct AscentRun {
         let nearest = section.runnerFoot(index) == side ? index:index+1
         guard section.runnerFoot(nearest) == side else { return weight }
         let age = abs(Float(step-Double(nearest)))
-        return 1-(1-weight)*AscentCorner.ease((age-0.41)/0.38)
+        return 1-(1-weight)*AscentCurve.ease((age-0.41)/0.38)
     }
 
     // Sweep the toe over the leading edge before it reaches the riser.
@@ -50,7 +50,7 @@ struct AscentRun {
             let d = pad.local(toe-pad.p)
             if abs(d.z) >= 0.535 || d.y >= 0.001 { continue }
             if road.current.gap(index-road.current.start) { continue }
-            let edge = AscentCorner.ease((0.535-abs(d.z))/0.155)
+            let edge = AscentCurve.ease((0.535-abs(d.z))/0.155)
             let distance = (0.001-d.y)*edge/max(0.8,simd_dot(f.up,pad.up))
             raise = max(raise,distance)
         }
@@ -100,7 +100,7 @@ struct AscentRun {
         let local = Float(step-Double(s.start))
         // A grip, slide, inversion or roll takes over at its own contacts.
         // Blend on the approach, while there is still solid ground.
-        let ease = AscentCorner.ease
+        let ease = AscentCurve.ease
         var mix = ease(min(local,Float(s.count)-local)/2.4)
         if let landing = s.rollLanding {
             let age = local-Float(landing)
@@ -199,7 +199,7 @@ struct AscentRun {
         let start = f.local(a.shoe), end = f.local(b.shoe)
         let elapsed = Float(time-a.time)-a.half
         let span = Float(b.time-a.time)-a.half-b.half
-        let ease = AscentCorner.ease
+        let ease = AscentCurve.ease
         if elapsed <= 0 {
             let heel = max(0,1+elapsed/a.half)
             let pitch = a.push*heel*heel

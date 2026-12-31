@@ -18,16 +18,16 @@ struct AscentPassage {
         if shelf {
             // Decelerate on solid footing, hesitate over the shaft, and
             // move again. Keep a nonzero tangent for the scenery frames.
-            let edge = AscentCorner.ease((min(step,left)-0.4)/3.1)
-            let stop = AscentCorner.ease((abs(step-Float(length)*0.51)-1.45)/1.85)
+            let edge = AscentCurve.ease((min(step,left)-0.4)/3.1)
+            let stop = AscentCurve.ease((abs(step-Float(length)*0.51)-1.45)/1.85)
             return Self.stride+(0.006+speed*stop-Self.stride)*edge
         }
-        let fast = AscentCorner.ease((step-1.4)/(0.61*Float(length)))
-        return Self.stride+speed*fast*AscentCorner.ease((left-0.9)/4.1)
+        let fast = AscentCurve.ease((step-1.4)/(0.61*Float(length)))
+        return Self.stride+speed*fast*AscentCurve.ease((left-0.9)/4.1)
     }
 
     func slope(_ step: Float) -> Float {
-        shelf ? 0 : grade*AscentCorner.ease((step-1.4)/3.1)*AscentCorner.ease((Float(length)-step-1.6)/3.5)
+        shelf ? 0 : grade*AscentCurve.ease((step-1.4)/3.1)*AscentCurve.ease((Float(length)-step-1.6)/3.5)
     }
 
     func shape(_ path: inout [AscentPose]) {
@@ -38,8 +38,8 @@ struct AscentPassage {
             let t = Float(j)-0.5
             let dz = distance(t)
             p += (axis-entry.up*slope(t))*dz
-            let a = AscentCorner.ease(Float(3-j)/3)
-            let b = AscentCorner.ease(Float(j+3-length)/3)
+            let a = AscentCurve.ease(Float(3-j)/3)
+            let b = AscentCurve.ease(Float(j+3-length)/3)
             let forward = simd_normalize(axis+(entry.forward-axis)*a+(exit.forward-axis)*b)
             path[start+j] = AscentPose(p:p,forward:forward,up:entry.up)
         }
@@ -61,7 +61,7 @@ extension AscentSection {
             if obstacle != .none && a <= hurdle+6 { b = min(b,hurdle-6) }
             var replace = false
             for c in crossings {
-                let last = c.landing+(c.drop ? Self.runout : c.move == .corner ? AscentCorner.runout:0)
+                let last = c.landing+(c.drop ? Self.runout : 0)
                 if last+3 <= a { continue }
                 let limit = c.center-c.span-3
                 if b <= limit { break }

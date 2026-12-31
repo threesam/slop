@@ -83,7 +83,7 @@ extension Ascent {
             if let cut = motion.road.current.cut, (-5...8).contains(motion.cutAge) {
                 // Carry the camera around the outside of the pivot. A
                 // six-stride chord would shorten to almost nothing here.
-                let mix = AscentCorner.ease((motion.cutAge+5)/4)*AscentCorner.ease((8-motion.cutAge)/4)
+                let mix = AscentCurve.ease((motion.cutAge+5)/4)*AscentCurve.ease((8-motion.cutAge)/4)
                 let behind = motion.road.sample(motion.step-1.72)
                 let travel = motion.road.frame.local(behind.forward)
                 let wide = simd_cross(up,travel)*(-cut.side*0.82)
@@ -99,7 +99,7 @@ extension Ascent {
             }
             if let hold = motion.transfer {
                 let center = hold.hips+hold.chest*0.67
-                let follow = hold.corner?.chase(center) ?? center+hold.pivot.world(V(hold.lead*1.62,1.02,-3.44))
+                let follow = center+hold.pivot.world(V(hold.lead*1.62,1.02,-3.44))
                 position += (follow-position)*hold.weight
                 target += (center-target)*hold.weight
             }
@@ -121,7 +121,7 @@ extension Ascent {
                 let p = motion.road.frame.p+motion.road.frame.world(position)-a
                 let along = simd_dot(p,z)
                 let inset = min(along,simd_length(b-a)-along)
-                let room = max(0,0.44-simd_dot(p,open))*AscentCorner.ease((inset+1.48)/1.79)
+                let room = max(0,0.44-simd_dot(p,open))*AscentCurve.ease((inset+1.48)/1.79)
                 position += motion.road.frame.local(open)*room
             }
             let forward = simd_normalize(target-position)
@@ -208,20 +208,10 @@ extension Ascent {
                 // The free elbow leads the push out of the catch.
                 let wrist = hold.wrist(side)
                 let lead = side == hold.lead
-                let kick = hold.corner?.arm(side) ?? hold.pivot.world(V(side*0.23,lead ? -0.06:-0.28,lead ? 0.43:0.21))
+                let kick = hold.pivot.world(V(side*0.23,lead ? -0.06:-0.28,lead ? 0.43:0.21))
                 hand += (shoulder+kick-hand)*hold.weight
                 hand += (wrist-hand)*(hold.scaling ? hold.load : grip)
-                var out = hold.pivot.world(V(side,-0.18,-0.43))
-                if let corner = hold.corner {
-                    // Keep the elbow inside the running lane. Lift the
-                    // fingertips over the lip on approach and release.
-                    let clear = corner.origin.world(V(hold.lead*0.34,-0.96,-0.22))
-                    out += (clear-out)*corner.tuckElbow(side)
-                    let arc = up*0.207-corner.gripDirection(side)*0.18
-                    hand += arc*(4*grip*(1-grip))
-                    let length = simd_length(hand-shoulder)
-                    if length > 0.64 { hand = shoulder+(hand-shoulder)*(0.64/length) }
-                }
+                let out = hold.pivot.world(V(side,-0.18,-0.43))
                 let v = hand-shoulder
                 let axis = simd_normalize(v)
                 let pole = simd_normalize(out-axis*simd_dot(axis,out))
@@ -355,7 +345,7 @@ extension Ascent {
                 let step = motion.road.current.path[cut.plant]
                 let face = motion.road.frame.local(step.world(cut.normal))
                 let forward = motion.road.frame.local(step.forward)
-                let weight = AscentCorner.ease((1-abs(motion.cutAge))/0.61)
+                let weight = AscentCurve.ease((1-abs(motion.cutAge))/0.61)
                 down = simd_normalize(down-(face+down)*weight)
                 toe = simd_normalize(toe+(forward-toe)*weight)
                 banked = true
@@ -363,18 +353,10 @@ extension Ascent {
             if let move = motion.traverse, move.path.shelf {
                 toe = simd_normalize(toe+(V(move.side,0,0.17)-toe)*move.weight)
             }
-            if let hold = motion.transfer, let corner = hold.corner {
-                let load = corner.plant(sign).weight
-                let flat = -corner.origin.right*hold.lead
-                down = simd_normalize(down*(1-load)+flat*load)
-                let aim = hold.pivot.world(toe)
-                toe += (aim-toe)*hold.weight
-                toe = simd_normalize(toe+(corner.origin.forward-toe)*load)
-            }
             let sole = foot + down*0.024
             cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
             cloth(sole-toe*0.041+down*0.04,sole+toe*0.184+down*0.04,0.069,0.069,3,1.38,flat:0.38)
-            if banked || (motion.transfer?.corner?.plant(sign).weight ?? 0) > 0 {
+            if banked {
                 // Rotate both layers of the shoe around its long axis
                 // so the thin sole, not the toe box, meets the wall.
                 let across = simd_normalize(simd_cross(toe,down))
@@ -411,7 +393,7 @@ extension Ascent {
             if let move = motion.traverse { back += (move.spine-back)*move.weight }
             let look = motion.exitYaw
             let gather = motion.gather
-            let yaw = look*0.58*AscentCorner.ease((motion.cutAge+3.1)/1.93)-0.24*motion.side*gather
+            let yaw = look*0.58*AscentCurve.ease((motion.cutAge+3.1)/1.93)-0.24*motion.side*gather
             let across = V(cos(yaw),0,-sin(yaw))
             back.x += 0.065*sin(yaw)
             back.z += 0.042*gather
@@ -420,9 +402,6 @@ extension Ascent {
             let turn = 0.043*(motion.link?.lean ?? 0)
             var shoulder = curl(V(0.18,0.014*twist,0.058*gait+turn),V(0.188,0.096*lead,0.083*lead))
             shoulder = across*shoulder.x+up*shoulder.y+simd_cross(across,up)*shoulder.z
-            if let hold = motion.transfer, hold.corner != nil {
-                shoulder += (hold.pivot.right*0.19-shoulder)*hold.weight
-            }
             if let move = motion.traverse { shoulder += (move.right*0.19-shoulder)*move.weight }
             // 3 is fabric in shadow, 4 is the dyed oilskin, 5 is retroreflective trim.
             cloth(pelvis-hip, pelvis+hip, 0.115,0.115,3)
@@ -480,9 +459,7 @@ extension Ascent {
                 glove(sign,elbow,hand,east,up,north)
             }
             let bodyRight: V
-            if let hold = motion.transfer, hold.corner != nil {
-                bodyRight = simd_normalize(east+(hold.pivot.right-east)*hold.weight)
-            } else if let move = motion.traverse {
+            if let move = motion.traverse {
                 bodyRight = simd_normalize(east+(move.right-east)*move.weight)
             } else { bodyRight = across }
             let bodyFront = simd_cross(bodyRight,up)
