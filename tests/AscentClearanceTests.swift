@@ -9,10 +9,10 @@ struct AscentClearanceTests {
 
     static func xyz(_ r: SIMD4<Float>) -> V { V(r.x,r.y,r.z) }
 
-    static func obstructs(_ eye: V, _ block: Ascent.Solid) -> Bool {
+    static func obstructs(_ eye: V, _ block: Ascent.Solid, _ margin: Float = 0.09) -> Bool {
         let delta = eye-xyz(block.center)
         let extent = xyz(block.surface)
-        let limit = extent+0.09
+        let limit = extent+margin
         if simd_length_squared(delta) > simd_length_squared(limit) { return false }
         // Each box basis vector already includes the corresponding half-size.
         let local = V(simd_dot(delta,xyz(block.x)),
@@ -21,7 +21,78 @@ struct AscentClearanceTests {
         return simd_reduce_max(abs(local)-limit*extent) < 0
     }
 
+    // Open ground at the foot of a climb: a line that fits, no kick where
+    // the recording and the stair runner meet, and nothing in her face.
+    static func openGround() {
+        typealias Open = AscentOpen
+        var climbs = 0, missing = 0
+        for n in 0..<60 {
+            let open = Open(AscentRoute(UInt64(n)*7919+3))
+            for lap in 0...1 {
+                climbs += 1
+                guard let run = open.run(lap) else { missing += 1; continue }
+                precondition((0.83...1.2).contains(run.rate),"line played at \(run.rate)")
+            }
+        }
+        precondition(missing*20 < climbs,"\(missing) of \(climbs) climbs have no open run")
+
+        // Walk every recorded line past everything on the land but the leaves.
+        let land = Open.shared
+        for (n,line) in land.lines.enumerated() {
+            for tick in 0...Int(line.length*40) {
+                let eye = line.at(Double(tick)/40).pose.eye
+                precondition(!land.solids[land.near(eye.z)].contains { $0.center.w != 11 && obstructs(eye,$0,0.03) },
+                             "line \(n) runs through something at \(Double(tick)/40)s")
+            }
+        }
+
+        var frames = 0, slide: Float = 0, swing: Float = 0
+        for seed: UInt64 in [21,42,17543] {
+            let route = AscentRoute(seed), open = Open(route)
+            for lap in 0...1 {
+                guard let run = open.run(lap) else { continue }
+                func pose(_ t: Double) -> Open.Pose { open.moment(AscentMotion(t,route))!.pose }
+                if lap > 0 { precondition(pose(run.shown).forward.y < -0.6,"the ground changes in plain sight") }
+                // Speed and turning may not jump over a join.
+                let h = 1.0/480
+                for join in lap > 0 ? [run.start,run.end]:[run.end] {
+                    let p = (-2...1).map { pose(join+(Double($0)+0.5)*h) }
+                    let step = (p[3].eye-p[2].eye)-(p[1].eye-p[0].eye)
+                    let turn = (p[3].forward-p[2].forward)-(p[1].forward-p[0].forward)
+                    slide = max(slide,simd_length(step)/Float(h))
+                    swing = max(swing,simd_length(turn)/Float(h))
+                    precondition(simd_distance(p[2].eye,p[1].eye) < 0.04 && simd_distance(p[2].forward,p[1].forward) < 0.03)
+                }
+                let ticks = stride(from:run.shown,to:run.end-1.5,by:1.0/8).map { $0 }
+                    + stride(from:run.end-1.5,to:run.end+3,by:1.0/60).map { $0 }
+                for t in ticks {
+                    let scene = Ascent.Flight(t,route,firstPerson:true,open:open)
+                    let view = scene.camera(1.6), eye = xyz(view.eye), near: Float = 0.055
+                    let edge = scene.open!.edge-scene.open!.origin.z
+                    // She brushes past trunks and through hanging branches here, so
+                    // test the near plane's corners against everything but leaves.
+                    let points = [eye]+[(-1,-1),(-1,1),(1,-1),(1,1)].map { (x: Float,y: Float) in
+                        eye+near*(xyz(view.forward)+xyz(view.right)*(x/view.right.w)+xyz(view.up)*(y/view.up.w))
+                    }
+                    for block in scene.blocks where block.center.w != 11 && obstructs(eye,block) {
+                        precondition(!points.contains { point in
+                            // A box over the join is only drawn on its own side of it.
+                            if (block.surface.w == 2 && point.z < edge) || (block.surface.w == 3 && point.z > edge) { return false }
+                            let d = point-xyz(block.center), size = xyz(block.surface)*xyz(block.surface)
+                            let p = V(simd_dot(d,xyz(block.x)),simd_dot(d,xyz(block.y)),simd_dot(d,xyz(block.z)))/size
+                            return simd_reduce_max(abs(p)) < 1
+                        },"open ground blocks the camera at seed \(seed), \(t)s")
+                    }
+                    frames += 1
+                }
+            }
+        }
+        precondition(slide < 0.35 && swing < 0.35,"a join kicks: \(slide) m/s, \(swing) rad/s")
+        print("Ascent open runs fit \(climbs-missing) of \(climbs) climbs, join within \(slide) m/s and stay clear in \(frames) frames")
+    }
+
     static func main() {
+        openGround()
         // The knuckle arc and bone lengths must survive a full close,
         // mirroring, banking and a fingertip spread.
         for side: Float in [-1,1] {

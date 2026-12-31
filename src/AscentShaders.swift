@@ -1,13 +1,14 @@
 let ascentShaderSource = #"""
 #include <metal_stdlib>
 using namespace metal;
-struct View { float4 eye, right, up, forward, light, size, storm, vent, district, orbit, descent; };
+struct View { float4 eye, right, up, forward, light, size, storm, vent, district, orbit, descent, ground; };
 struct Solid { float4 center, x, y, z, surface; };
 struct Point {
     float4 pos [[position]];
     float3 world, local, normal;
     float3 extent [[flat]];
     float2 paint [[flat]];
+    float part [[flat]];
 };
 constant float PI = 3.14159265;
 constant float2 corners[] = {float2(0,0),float2(1,0),float2(1,1),float2(0,0),float2(1,1),float2(0,1)};
@@ -76,6 +77,7 @@ vertex Point solidVertex(uint id [[vertex_id]], uint instance [[instance_id]],
     o.extent = s.surface.xyz;
     o.paint = float2(s.center.w,s.z.w);
     o.world = world;
+    o.part = s.surface.w;
     o.local = p*s.surface.xyz;
     return o;
 }
@@ -112,6 +114,10 @@ float3 steam(float3 c, float3 ray, float dist, constant View& v) {
 }
 
 fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
+    // Open ground (1) runs up to the first stair and the hill (2) starts there.
+    // Three is a piece of that ground cut at the line.
+    if (i.part==2. && i.world.z<v.ground.w) discard_fragment();
+    if (i.part==3. && i.world.z>v.ground.w) discard_fragment();
     float3 d = i.world-v.eye.xyz;
     float dist = length(d);
     float3 ray = d/dist, n = normalize(i.normal);
@@ -155,6 +161,9 @@ fragment half4 material(Point i [[stage_in]], constant View& v [[buffer(1)]]) {
         c += float3(.34,.40,.19)*edge*light*.55;
     } else if (m==12. || m==13. || m==14. || m==15.) {
         float2 q = p.xz+p.y*float2(.28,.74);
+        // Its many tiles are painted as one surface.
+        float3 place = i.world+v.ground.xyz;
+        if (i.part==1. || i.part==3.) q = place.xz+place.y*float2(.28,.74);
         float grain = noise(q*86.);
         float dirt = noise(q*2.17)*.65+noise(q*9.7)*.35;
         float wet = smoothstep(.23,.69,dirt+grain*.13);

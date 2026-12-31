@@ -133,6 +133,8 @@ Each circuit takes about five minutes. The districts stay in order while the ter
 
 Ascent follows her in third person through the entire run, including the dive and return to the forest. Some long jumps and wall runs drop onto a lower deck with six level strides before the stairs resume. She plants a hand, rolls over one shoulder and comes up running. The camera stays upright through the roll. Use `--ascent-pov` to see the full rotation through her eyes. The original `--ascent-chase` flag still selects third person.
 
+Through her eyes, each climb begins on open ground. For the first 40 seconds or so there is no path to follow. She picks her own way over the forest floor, across a creek and through three streets of sheds, fences and gardens, and the stairs begin in the last road. Each climb draws one of several lines over the same land. [AscentOpen.swift](src/AscentOpen.swift) chooses the line, finds a tread where the stairs can take over and blends her movement across the join. The lines were recorded with [faith_move](https://github.com/tnrjns/faith-runner), an MIT-licensed first-person movement controller. [AscentOpenData.swift](src/AscentOpenData.swift) holds them with the land. Third person still starts on the stairs.
+
 The route also reserves space for a bar swing, a cat leap onto a ledge or a 3.18 m wall climb. The runner jumps to the first hold, walks the boots up the face and reaches hand over hand before pressing out on top. In a linked pair the runner has six to eight strides to recover. The bend and the next hold determine which arm leads, so a right-handed catch can lead straight into another one. [AscentTransfer.swift](src/AscentTransfer.swift) shares grip positions with the scenery and both cameras. [AscentHands.swift](src/AscentHands.swift) sets wrist rotation, thumb opposition and the bend at each finger joint.
 
 She carries her running stride across the narrow beams above the shafts. On a chute she sits back, skims downhill on her heels and brakes into the next stairs. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) places each shoe along the slide.
@@ -149,7 +151,7 @@ PIXEL_SEED=21 ./build/slop --ascent-pov
 PIXEL_SEED=21 ./build/slop --ascent --frame ascent.png 18.17 12 1600x900
 ```
 
-Ascent runs on elapsed time, independent of the forest clock. To find a particular moment, change the seed and the seconds after the file name in the frame command.
+Ascent runs on elapsed time, independent of the forest clock. To find a particular moment, change the seed and the seconds after the file name in the frame command. These times are for `--ascent`. In first person, the open run covers roughly the first 45 seconds of every climb.
 
 | Seed | Seconds | What to look for |
 | --- | ---: | --- |

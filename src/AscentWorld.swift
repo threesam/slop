@@ -27,20 +27,40 @@ extension Ascent {
         let motion: AscentMotion
         let weather: AscentWeather
         let gaze: AscentMotion.Gaze?
+        let open: AscentOpen.Moment?
         let east = Vector(1,0,0), up = Vector(0,1,0), north = Vector(0,0,1)
         var blocks = [Solid](), rounded = [Solid]()
 
-        init(_ t: Double, _ route: AscentRoute, firstPerson: Bool) {
+        init(_ t: Double, _ route: AscentRoute, firstPerson: Bool, open ground: AscentOpen? = nil) {
             motion = AscentMotion(t, route)
             weather = AscentWeather(motion)
-            gaze = firstPerson ? motion.gaze : nil
+            open = ground?.moment(motion)
+            if let open {
+                let frame = motion.road.frame
+                gaze = AscentMotion.Gaze(eye:frame.local(open.pose.eye-open.origin),forward:frame.local(open.pose.forward),
+                                         right:frame.local(open.pose.right))
+            } else {
+                gaze = firstPerson ? motion.gaze : nil
+            }
             blocks.reserveCapacity(2400)
             rounded.reserveCapacity(72)
-            if let gaze { arms(gaze) } else { runner() }
+            if var gaze {
+                let raised = open?.sleeves ?? 1
+                gaze.eye.y -= 0.42*(1-raised)
+                if raised > 0 { arms(gaze) }
+            } else {
+                runner()
+            }
             // The runner is built in a gravity-relative frame. Only rotate
             // their mesh. Buildings, falling rain and the sun stay in town.
             for i in rounded.indices { orient(&rounded[i]) }
             for i in blocks.indices { orient(&blocks[i]) }
+            if let open {
+                reach(open)
+                land(open)
+                if open.stairs { climb(open) }
+                return
+            }
             if let dive = motion.dive {
                 freefall(dive)
                 return
@@ -138,7 +158,15 @@ extension Ascent {
             let dive = motion.dive
             let glide = dive?.spread ?? 0
             let exertion = motion.sprint*(1-glide)
-            let angle: Float = gaze == nil ? 1.74 : 1.43-0.069*exertion-0.15*motion.air-0.24*glide
+            var angle: Float = gaze == nil ? 1.74 : 1.43-0.069*exertion-0.15*motion.air-0.24*glide
+            var district = Row(motion.weight(.forest),motion.weight(.suburb)+motion.weight(.mall),
+                               motion.weight(.industrial),motion.weight(.interior))
+            var ground = Row.zero
+            if let open {
+                angle += (open.angle-angle)*open.recorded
+                district += (Row(1-open.homes,open.homes,0,0)-district)*(1-open.mix)
+                ground = Row(open.origin,open.edge-open.origin.z)
+            }
             let lens = angle*min(1,sqrt(aspect*1.3))
             let light = Vector(0.139*Float(cos(0.125*motion.time + motion.phase)), 0.575 + 0.03*Float(cos(motion.time*0.27)), 1)
             let sun = simd_normalize(light)
@@ -146,10 +174,10 @@ extension Ascent {
                         right: Row(view.right,lens/aspect), up: Row(simd_cross(view.forward,view.right),lens),
                         forward: Row(view.forward,Float(motion.phase)), light: Row(sun,Float(sin(motion.time*0.17))),size:.zero,
                         storm:Row(weather.wind,weather.rain,weather.flash,weather.outage),vent:weather.vent,
-                        district:Row(motion.weight(.forest),motion.weight(.suburb)+motion.weight(.mall),
-                                     motion.weight(.industrial),motion.weight(.interior)),
+                        district:district,
                         orbit:Row(motion.space,motion.orbitalAltitude,dive?.heat ?? 0,glide),
-                        descent:Row(dive?.elapsed ?? 0,dive?.remaining ?? 0,dive?.speed ?? 0,dive?.phase ?? 0))
+                        descent:Row(dive?.elapsed ?? 0,dive?.remaining ?? 0,dive?.speed ?? 0,dive?.phase ?? 0),
+                        ground:ground)
         }
 
         // The fourth components hold the material, taper, shape and variation.

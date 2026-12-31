@@ -132,6 +132,11 @@ extension Ascent.Flight {
         // The cuff follows the sleeve. The palm can rotate independently.
         cloth(wrist-wristAxis*0.08,wrist-wristAxis*0.014,0.055,0.044,23,0.89)
         cloth(wrist-wristAxis*0.076,wrist-wristAxis*0.07,0.056,0.055,5,0.66)
+        glove(h)
+    }
+
+    func glove(_ h: AscentHand) {
+        let wrist = h.wrist
         func pad(_ p: V, _ size: V, _ tone: Float, _ taper: Float = 1) {
             rounded.append(Ascent.Solid(center:Ascent.Row(p,23), x:Ascent.Row(h.thumb*size.x,taper),
                 y:Ascent.Row(h.along*size.y,1), z:Ascent.Row(h.palm*size.z,tone),

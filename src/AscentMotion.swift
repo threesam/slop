@@ -368,7 +368,7 @@ struct AscentMotion {
     }
 
     struct Gaze {
-        let eye, forward, right: Vector
+        var eye, forward, right: Vector
     }
 
     var gaze: Gaze {

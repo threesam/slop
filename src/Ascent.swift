@@ -8,13 +8,14 @@ final class Ascent {
     typealias Vector = SIMD3<Float>
     typealias Row = SIMD4<Float>
     struct View {
-        var eye, right, up, forward, light, size, storm, vent, district, orbit, descent: Row
+        var eye, right, up, forward, light, size, storm, vent, district, orbit, descent, ground: Row
     }
     struct Solid {
         var center, x, y, z, surface: Row
     }
     private let route: AscentRoute
     private let firstPerson: Bool
+    private let open: AscentOpen?
     private let geometry, finish: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let samples: Int
@@ -23,6 +24,7 @@ final class Ascent {
     init(_ device: MTLDevice, seed: UInt64, firstPerson: Bool) {
         route = AscentRoute(seed)
         self.firstPerson = firstPerson
+        open = firstPerson ? AscentOpen(route) : nil
         let count = device.supportsTextureSampleCount(4) ? 4 : 1
         samples = count
         let lib = try! device.makeLibrary(source: ascentShaderSource, options: nil)
@@ -65,7 +67,7 @@ final class Ascent {
         }
         if target == nil && output == nil { output = texture(.bgra8Unorm, sample: true) }
         let destination = target ?? output!
-        let world = Flight(time, route, firstPerson: firstPerson)
+        let world = Flight(time, route, firstPerson: firstPerson, open: open)
         var view = world.camera(Float(w) / Float(h))
         view.size = Row(Float(w),Float(h),0,0)
         let pass = MTLRenderPassDescriptor()
