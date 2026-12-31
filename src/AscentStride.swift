@@ -11,7 +11,6 @@ extension AscentSection {
         let a = local-local%4, b = a+4
         guard a >= 4 && b <= count-3 else { return false }
         if let landing = rollLanding, a < landing+Self.runout && b >= landing { return false }
-        if let cut, (a-3...b+3).contains(cut.plant) { return false }
         if obstacle != .none && (a-4...b+4).contains(hurdle) { return false }
         if let p = passage, !p.running, p.steps.overlaps((a-1)..<(b+2)) { return false }
         if (kind == .lift || kind == .turntable) && (a-3...b+3).contains(where: { $0 == entry || $0 == exit }) { return false }
@@ -29,27 +28,12 @@ extension AscentSection {
 }
 
 extension AscentMotion {
-    // Spot the exit with the head, then open the chest and finally
-    // pivot the hips over the outside shoe. Subtract the current heading
-    // so the twist unwinds as the road itself turns.
-    var exitYaw: Float {
-        guard let cut = road.current.cut, (-4...2).contains(cutAge) else { return 0 }
-        let exit = road.frame.local(road.current.path[cut.plant+2].forward)
-        let ahead = atan2(exit.x,exit.z)
-        return max(-1.04,min(1.04,ahead))*AscentCurve.ease((cutAge+4)/2.7)
-            * AscentCurve.ease((2-cutAge)/0.8)
-    }
-
     // The hand starts travelling toward the next hold on the approach.
     // Release this cue before the grip solver locks either wrist.
     var gather: Float {
         guard let c = crossing, c.hanging else { return 0 }
         let age = distance+Float(c.span)
         return AscentCurve.ease((age+2.25)/2.24)*AscentCurve.ease((1.32-age)/1.18)
-    }
-
-    var hipYaw: Float {
-        exitYaw*0.27*AscentCurve.ease((cutAge+1.8)/1.65)
     }
 
     // The push-off shoe trails briefly, then cycles underneath the hips
@@ -92,7 +76,7 @@ extension AscentMotion {
     // Ease the hips up over the planted foot and let the trailing heel
     // fold underneath. Keep the loaded leg inside its two-bone reach.
     var runningHeight: Float {
-        let amount = 1-max(air,max(load,impact),action(.duck),action(.slide),action(.ledge),push)
+        let amount = 1-max(air,max(load,impact),action(.duck),action(.slide),action(.ledge))
         let bounce = 0.5-0.5*cos(beat*2)
         let run: Float = 0.79+0.092*bounce
         let base: Float = 0.768-0.034*cos(beat*2)

@@ -100,16 +100,6 @@ extension Ascent {
             let look = motion.point(motion.step+1.6)+up*(1.30-0.58*(motion.roll?.tuck ?? 0))
             var position = eye
             var target = look
-            if let cut = motion.road.current.cut, (-5...8).contains(motion.cutAge) {
-                // Carry the camera around the outside of the pivot. A
-                // six-stride chord would shorten to almost nothing here.
-                let mix = AscentCurve.ease((motion.cutAge+5)/4)*AscentCurve.ease((8-motion.cutAge)/4)
-                let behind = motion.road.sample(motion.step-1.72)
-                let travel = motion.road.frame.local(behind.forward)
-                let wide = simd_cross(up,travel)*(-cut.side*0.82)
-                position += (up*2.12-travel*3.83+wide-position)*mix
-                target += (up*1.03+north*0.43-look)*mix
-            }
             if let move = motion.traverse {
                 let flank = move.side*move.edge
                 let follow = V(flank*2.87,2.54+move.slope*2.55,-3.45+move.edge*1.4)
@@ -367,33 +357,13 @@ extension Ascent {
             cloth(knee,foot,0.087,0.053,3,1.25)
             cloth(foot,foot+(knee-foot)*0.33,0.074,0.084,3,0.74)
             var toe = Vector(sign*0.06,-sin(pitch),cos(pitch))
-            var down = -up
-            var banked = false
-            if let cut = motion.road.current.cut, sign == -cut.side, abs(motion.cutAge) < 1 {
-                let step = motion.road.current.path[cut.plant]
-                let face = motion.road.frame.local(step.world(cut.normal))
-                let forward = motion.road.frame.local(step.forward)
-                let weight = AscentCurve.ease((1-abs(motion.cutAge))/0.61)
-                down = simd_normalize(down-(face+down)*weight)
-                toe = simd_normalize(toe+(forward-toe)*weight)
-                banked = true
-            }
+            let down = -up
             if let move = motion.traverse, move.path.shelf {
                 toe = simd_normalize(toe+(V(move.side,0,0.17)-toe)*move.weight)
             }
             let sole = foot + down*0.024
             cloth(sole-toe*0.043,sole+toe*0.167,0.074,0.066,3,0.75,flat:0.81)
             cloth(sole-toe*0.041+down*0.04,sole+toe*0.184+down*0.04,0.069,0.069,3,1.38,flat:0.38)
-            if banked {
-                // Rotate both layers of the shoe around its long axis
-                // so the thin sole, not the toe box, meets the wall.
-                let across = simd_normalize(simd_cross(toe,down))
-                let normal = simd_normalize(simd_cross(across,toe))
-                for i in (rounded.count-2)..<rounded.count {
-                    rounded[i].x = Row(across*rounded[i].surface.x,rounded[i].x.w)
-                    rounded[i].z = Row(normal*rounded[i].surface.z,rounded[i].z.w)
-                }
-            }
         }
 
         func runner() {
@@ -415,13 +385,11 @@ extension Ascent {
             let pitch = upright.z+(0.203-upright.z)*fold+jump*0.197+0.24*lean-0.53*skid
             let spine = Vector(0.019*twist,height,pitch*(1-spread)+0.046*spread)
             var back = curl(spine,V(0,0.38,0.33))
-            back += V(0.19*motion.steer,-0.087*motion.push,0)
             back.x += 0.060*(motion.link?.lean ?? 0)
             if let hold = motion.transfer { back += (hold.chest-back)*hold.weight }
             if let move = motion.traverse { back += (move.spine-back)*move.weight }
-            let look = motion.exitYaw
             let gather = motion.gather
-            let yaw = look*0.58*AscentCurve.ease((motion.cutAge+3.1)/1.93)-0.24*motion.side*gather
+            let yaw = -0.24*motion.side*gather
             let across = V(cos(yaw),0,-sin(yaw))
             back.x += 0.065*sin(yaw)
             back.z += 0.042*gather
@@ -499,7 +467,7 @@ extension Ascent {
             // Tuck the chin away from the weight-bearing shoulder.
             let bow = (motion.traverse?.glance ?? 0)*0.79
             let crown = simd_normalize(curl(up+bodyFront*bow,V(-0.87*lead,0.15,0.55)))
-            let headRight = look == 0 && gather == 0 ? bodyRight : V(cos(look),0,-sin(look))
+            let headRight = gather == 0 ? bodyRight : east
             let face = simd_normalize(simd_cross(headRight,crown))
             cloth(neck,neck+crown*0.075+face*0.024,0.155,0.117,4,0.78)
             // Stack the ears over the shoulders. The head mesh includes

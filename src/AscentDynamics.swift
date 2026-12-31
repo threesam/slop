@@ -142,9 +142,8 @@ struct AscentRun {
             let landing = 0.934+approach-4.905*half*(prior-half)
             let takeoff = 1.054-rise-4.905*half*(dt-half)
             let height = min(0.888,landing,takeoff)
-            let bank = s.cut.flatMap { $0.plant == index-s.start ? $0 : nil }
-            let shoe = bank?.shoe ?? V(sign*0.115,0.092,-0.002)
-            let center = bank.map { V($0.side*0.05,0.59,0) } ?? V(sign*0.019,height,0.046)
+            let shoe = V(sign*0.115,0.092,-0.002)
+            let center = V(sign*0.019,height,0.046)
             var intercept = pad.p+pad.world(center)
             // A planted sole rides the moving deck. In flight aim for
             // the height at the next contact, independent of the lift's
@@ -161,7 +160,7 @@ struct AscentRun {
                 intercept.y += origin-s.travel-max(0,excess(before,prior),excess(after,dt))
             }
             return Plant(index:index,foot:side,time:time,shoe:pad.p+pad.world(shoe),
-                         center:intercept,half:half,push:bank == nil ? 0.54:0)
+                         center:intercept,half:half,push:0.54)
         }
         let previous = plant(h), a = plant(i), b = plant(j), next = plant(k)
         let (root,v,g,loaded) = Self.sample(previous,a,b,next,time)

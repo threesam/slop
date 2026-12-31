@@ -10,9 +10,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 swiftc src/Schedule.swift tests/ScheduleTests.swift -o "$tmp/schedule-tests"
 "$tmp/schedule-tests"
-swiftc src/AscentRoute.swift src/AscentCut.swift src/AscentScenery.swift src/AscentPassage.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
+swiftc src/AscentRoute.swift src/AscentScenery.swift src/AscentPassage.swift tests/AscentRouteTests.swift -o "$tmp/ascent-route-tests"
 "$tmp/ascent-route-tests"
-swiftc src/AscentRoute.swift src/AscentCut.swift src/AscentScenery.swift src/AscentPassage.swift src/AscentMotion.swift src/AscentStride.swift src/AscentDynamics.swift src/AscentJourney.swift src/AscentTransfer.swift src/AscentTraverse.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
+swiftc src/AscentRoute.swift src/AscentScenery.swift src/AscentPassage.swift src/AscentMotion.swift src/AscentStride.swift src/AscentDynamics.swift src/AscentJourney.swift src/AscentTransfer.swift src/AscentTraverse.swift tests/AscentMotionTests.swift -o "$tmp/ascent-tests"
 "$tmp/ascent-tests"
 swiftc -O -j 4 src/Ascent*.swift tests/AscentClearanceTests.swift -o "$tmp/ascent-clearance"
 "$tmp/ascent-clearance"

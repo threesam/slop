@@ -93,7 +93,6 @@ struct AscentRouteTests {
         var moves = Set<AscentSection.Crossing.Move>()
         var drops = 0, shoulders = Set<Float>(), approaches = Set<AscentSection.Crossing.Move>()
         var longRuns = 0, movesChecked = 0
-        var kicks = Set<Int>()
         var slides = 0, shelves = 0
         for seed in [UInt64(0),21,73,149,42,UInt64.max,1<<43] {
             let route = AscentRoute(seed)
@@ -133,19 +132,6 @@ struct AscentRouteTests {
                 lengths.insert(s.count)
                 precondition(s.path.count == s.count+1 && s.count >= 80)
                 var clearUntil = 0
-                if let cut = s.cut {
-                    let lane = cut.start...cut.end
-                    precondition(lane.allSatisfy { !s.gap($0) })
-                    precondition(lane.allSatisfy { s.passage?.steps.contains($0) != true && s.sprintRun?.contains($0) != true })
-                    precondition(((s.start+cut.plant)&1 == 0) == (cut.side > 0))
-                    let entry = s.path[cut.start], exit = s.path[cut.plant+2]
-                    let d = entry.local(exit.forward)
-                    precondition(abs(atan2(d.x,d.z)-cut.angle) < 0.15)
-                    let after = s.path[cut.plant+2].p-s.path[cut.plant+1].p
-                    let tangent = simd_normalize(AscentVector(after.x,0,after.z))
-                    precondition(simd_dot(tangent,exit.forward) > 0.99)
-                    kicks.insert(Int(cut.angle*180/Float.pi))
-                }
                 if let p = s.passage {
                     if p.shelf {
                         shelves += 1
@@ -289,8 +275,6 @@ struct AscentRouteTests {
         }
         precondition(sightings.contains(.switchyard) && sightings.contains(.factory))
         precondition(moves.count == AscentSection.Crossing.Move.allCases.count)
-        precondition(kicks.count > 50 && kicks.min()! < -110 && kicks.max()! > 110)
-        print("\(kicks.count) distinct whole-degree kick turns")
         precondition(shoulders.count == 2 && approaches == [.wall,.leap])
         precondition(drops*12 > movesChecked && drops*5 < movesChecked)
         print("\(drops) drops with clear runouts")

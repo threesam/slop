@@ -104,7 +104,7 @@ extension Ascent.Flight {
         }
         for i in stride(from:0,to:s.count,by:4) {
             let next = min(s.count,i+4)
-            let a = parcel.origin+s.frontage(i).p, b = parcel.origin+s.frontage(next).p
+            let a = parcel.origin+s.path[i].p, b = parcel.origin+s.path[next].p
             let mid = (a+b)*0.5
             if simd_length_squared(mid) > 95*95 { continue }
             let axis = simd_normalize(b-a)
@@ -171,7 +171,7 @@ extension Ascent.Flight {
                         bar(top-up*0.16,arm,0.084)
                         box(arm,V(0.75,0.16,0.32),2,0.89)
                         if i+spacing < s.count && !s.needsWideBay(i,i+spacing+4) {
-                            let start = s.frontage(i+spacing).p, end = s.frontage(min(i+spacing+4,s.count)).p
+                            let start = s.path[i+spacing].p, end = s.path[min(i+spacing+4,s.count)].p
                             let pole = simd_normalize(simd_cross(up,end-start))
                             let wire = parcel.origin+(start+end)*Float(0.5)+pole*(sign*2.42)
                             let nextHeight = 4.93+1.87*street.shops.blend(key+spacing,sign)
@@ -183,7 +183,7 @@ extension Ascent.Flight {
         }
         if s.zone == .forest && motion.random(s.id,522) > 0.35 { flock(s.id,s.start+s.count/2) }
         for lot in street.lots {
-            let pose = s.frontage(lot.step), axis = pose.forward
+            let pose = s.path[lot.step], axis = pose.forward
             let p = parcel.origin+pose.p
             if simd_length_squared(p) > 87*87 { continue }
             let out = pose.right*lot.side, key = lot.key

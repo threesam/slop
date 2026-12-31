@@ -2,21 +2,7 @@ import Foundation
 import simd
 
 extension AscentSection {
-    // A river cut or a factory bay spans the whole turn. Extruding the
-    // surroundings along each handhold would fold the far bank over the
-    // exit and put trusses across the jump.
-    func frontage(_ index: Int) -> AscentPose {
-        let span: ClosedRange<Int>
-        if let c = cut, (c.start...c.end).contains(index) { span = c.start...c.end }
-        else { return path[index] }
-        let a = path[span.lowerBound], b = path[span.upperBound]
-        let t = Float(index-span.lowerBound)/Float(span.upperBound-span.lowerBound)
-        let d = b.p-a.p
-        return AscentPose(p:a.p+d*t,forward:simd_normalize(AscentVector(d.x,0,d.z)),up:a.up)
-    }
-
     func needsWideBay(_ start: Int, _ end: Int) -> Bool {
-        if let c = cut, end >= c.start && start <= c.end { return true }
         // Reserve the flank for the whole sweep, including the approach.
         // Keep the banks fixed even when switching views or seeking.
         return crossings.contains { c in

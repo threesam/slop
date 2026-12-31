@@ -19,10 +19,6 @@ extension Ascent.Flight {
             let p = parcel.origin + s.path[k].p
             guard simd_length_squared(p) < 85*85 else { continue }
             let index = s.start+k
-            if let turn = s.cut, abs(k-turn.plant) <= 2 {
-                kickPlate(turn,k,p,s)
-                continue
-            }
             if s.kind == .trail {
                 if !s.gap(k) { trailStep(index,p,s.path[k],s) }
                 continue
@@ -54,28 +50,6 @@ extension Ascent.Flight {
                 }
             }
         }
-    }
-
-    private func kickPlate(_ cut: AscentCut, _ k: Int, _ p: V, _ s: AscentSection) {
-        let step = s.path[k], x = step.right, z = step.forward
-        let face: Float = s.zone == .forest ? 10:6
-        let d = abs(k-cut.plant)
-        // Taper the flights at the apex. Full-width nosings would cross
-        // each other where the inside of a tight bend doubles back.
-        let width: Float = d == 2 ? 1.81 : 1.32
-        box(p-up*0.19,V(width,0.38,0.88),face,1.12,x:x,z:z)
-        guard d == 0 else { return }
-        let normal = step.world(cut.normal)
-        let bank = simd_cross(normal,z)
-        let contact = p+step.world(cut.surface)
-        let back = contact-x*(cut.side*0.27)
-        box(back-up*0.34,V(0.54,0.83,0.68),face,x:x,z:z)
-        box(contact-normal*0.095,V(1.02,0.19,0.78),face,1.4,x:bank,y:normal,z:z)
-        for j in -2...2 {
-            let ridge = contact+z*(0.15*Float(j))
-            box(ridge,V(0.87,0.012,0.042),5,0.86,x:bank,y:normal,z:z)
-        }
-        bar(back-up*0.55,p-up*1.46,0.22,face)
     }
 
     private func crossingStructure(_ crossing: AscentSection.Crossing, _ parcel: Parcel) {

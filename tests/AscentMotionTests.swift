@@ -249,11 +249,7 @@ struct AscentMotionTests {
                                 precondition(h.weight > 0 && simd_distance(leg.root,leg.foot) < 0.92)
                             } else { precondition(run.lift > 0 && offset.y > 0.35) }
                         } else {
-                            var planted = SIMD3<Float>(side == 0 ? -0.115 : 0.115,0.092,-0.002)
-                            if let cut = section.cut, k == section.start+cut.plant {
-                                planted = cut.shoe
-                                precondition(simd_distance(planted-cut.normal*0.092,cut.surface) < 0.0001)
-                            }
+                            let planted = SIMD3<Float>(side == 0 ? -0.115 : 0.115,0.092,-0.002)
                             precondition(simd_distance(offset,planted) < 0.0001,"sliding foot")
                             contacts += 1
                         }
@@ -314,7 +310,7 @@ struct AscentMotionTests {
     }
 
     static func checkApproach() {
-        var turns = Set<Float>(), feet = Set<Int>(), catches = 0
+        var feet = Set<Int>(), catches = 0
         for seed: UInt64 in [17543,21,73,149,0,42] {
             let route = AscentRoute(seed)
             func sample(_ k: Int) -> AscentMotion {
@@ -322,14 +318,6 @@ struct AscentMotionTests {
             }
             for id in 0...10 {
                 let section = AscentSection(route.seed,id)
-                if let cut = section.cut {
-                    let k = section.start+cut.plant
-                    let early = sample(k-2), pivot = sample(k)
-                    precondition(early.exitYaw*cut.side > 0.2 && abs(early.hipYaw) < 0.001)
-                    precondition(pivot.hipYaw*cut.side > 0.05 && abs(sample(k+2).exitYaw) < 0.001)
-                    precondition(abs(pivot.gaze.right.y) < 0.03, "the head tips into a turn")
-                    turns.insert(cut.side)
-                }
                 for c in section.crossings {
                     let k = section.start+c.center
                     if c.hanging {
@@ -346,8 +334,8 @@ struct AscentMotionTests {
                 }
             }
         }
-        precondition(turns.count == 2 && feet.count == 2 && catches > 0)
-        print("Ascent spots both turns, prepares for catches and cycles both landing feet")
+        precondition(feet.count == 2 && catches > 0)
+        print("Ascent prepares for catches and cycles both landing feet")
     }
 
     static func checkRunway() {

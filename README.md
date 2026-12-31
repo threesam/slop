@@ -139,8 +139,6 @@ The route also reserves space for a bar swing, a cat leap onto a ledge or a 3.18
 
 She carries her running stride across the narrow beams above the shafts. On a chute she sits back, skims downhill on her heels and brakes into the next stairs. [AscentPassage.swift](src/AscentPassage.swift) sets the spacing between contacts. [AscentTraverse.swift](src/AscentTraverse.swift) places each shoe along the slide.
 
-On an open flight she can also plant the outside shoe on a bank and cut across the old line. [AscentCut.swift](src/AscentCut.swift) turns the actual stairs by a continuous choice of angles, from about 38° to 129° either way. The camera takes a wider line to keep her feet in view.
-
 On a clear flight she takes two stairs at a time, then shortens her stride for a precise takeoff. [AscentStride.swift](src/AscentStride.swift) chooses the footholds. [AscentDynamics.swift](src/AscentDynamics.swift) carries the hips between them under gravity. The heel lifts around a planted toe and the opposite elbow swings with the driving knee. The route clock keeps running at the same speed.
 
 Launch without a seed for a fresh route. Keep the seed and elapsed time to revisit a moment or switch cameras. **Space** pauses and **Esc** quits.
@@ -158,7 +156,6 @@ Ascent runs on elapsed time, independent of the forest clock. To find a particul
 | 21 | 1.91 | A vault over timber |
 | 42 | 2.85–4.21 | A left shoulder roll off the wall |
 | 17543 | 4.25–6.59 | The camera swings alongside her for the hand-over-hand climb out of the ravine |
-| 17543 | 8.93 | A right kick turn between the pines |
 | 21 | 9.33–10.59 | A long jump ending in a right shoulder roll |
 | 17543 | 12.95–17.35 | A downhill slide through the trees |
 | 17543 | 26.45–30.38 | An open sprint into the next bar swing |

@@ -203,7 +203,6 @@ final class AscentOpen {
         if s.crossings.contains(where: { ($0.center-$0.span-8...$0.landing+($0.drop ? 7:2)).contains(k) }) { return false }
         if s.obstacle != .none && (s.hurdle-8...s.hurdle+3).contains(k) { return false }
         if let run = s.passage, (run.start-8...run.end+2).contains(k) { return false }
-        if let cut = s.cut, (cut.plant-7...cut.plant+6).contains(k) { return false }
         return true
     }
 
